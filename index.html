@@ -1,0 +1,2296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>VoltPath — EV Charging Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+/* ══════════════════════════════════════════════
+   ROOT / RESET
+══════════════════════════════════════════════ */
+:root{
+  --bg:#07101a;--surface:#0f1c2e;--surface2:#162438;--surface3:#1d2f45;
+  --border:rgba(0,229,255,0.1);--border2:rgba(0,229,255,0.2);
+  --accent:#00e5ff;--green:#00ff88;--red:#ff3b5c;--yellow:#ffd60a;--blue:#2196f3;--purple:#7c3aed;
+  --text:#e8f4ff;--text2:#8ab0cc;--text3:#4a6a84;
+  --nav-h:58px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(0,229,255,0.04) 0%,transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(0,255,136,0.03) 0%,transparent 50%);pointer-events:none;z-index:0;}
+
+/* ══════════════════════════════════════════════
+   GLOBAL BOTTOM NAV
+══════════════════════════════════════════════ */
+#globalNav{
+  position:fixed;bottom:0;left:0;right:0;
+  height:var(--nav-h);
+  background:rgba(10,16,28,0.97);
+  backdrop-filter:blur(20px);
+  border-top:1px solid var(--border2);
+  display:grid;grid-template-columns:repeat(6,1fr);
+  z-index:9999;
+}
+.nav-item{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;cursor:pointer;border:none;background:none;font-family:'Outfit',sans-serif;
+  color:var(--text3);transition:all .2s;padding:6px 0;
+  -webkit-tap-highlight-color:transparent;
+}
+.nav-item.active{color:var(--accent);}
+.nav-item:active{transform:scale(0.93);}
+.nav-icon{font-size:20px;transition:transform .2s;}
+.nav-item.active .nav-icon{transform:scale(1.15);}
+.nav-label{font-size:10px;font-weight:600;letter-spacing:0.3px;}
+.nav-pip{width:4px;height:4px;border-radius:50%;background:var(--accent);margin-top:1px;opacity:0;transition:opacity .2s;}
+.nav-item.active .nav-pip{opacity:1;}
+
+/* ══════════════════════════════════════════════
+   PAGES
+══════════════════════════════════════════════ */
+.page{
+  position:fixed;inset:0;bottom:var(--nav-h);
+  display:none;flex-direction:column;overflow:hidden;
+  z-index:1;
+}
+.page.active{display:flex;}
+
+/* ══════════════════════════════════════════════
+   ────────────── HOME PAGE ──────────────
+══════════════════════════════════════════════ */
+#pageHome{overflow-y:auto;padding-bottom:20px;}
+.home-hero{
+  padding:32px 20px 24px;
+  background:linear-gradient(160deg,#071828,#0a2040);
+  position:relative;overflow:hidden;
+}
+.home-hero::before{content:'';position:absolute;right:-60px;top:-60px;width:280px;height:280px;border-radius:50%;border:1px solid rgba(0,229,255,0.08);pointer-events:none;}
+.home-hero::after{content:'';position:absolute;right:-20px;top:-20px;width:180px;height:180px;border-radius:50%;border:1px solid rgba(0,229,255,0.12);pointer-events:none;}
+.hero-logo{display:flex;align-items:center;gap:12px;margin-bottom:20px;}
+.hero-bolt{width:48px;height:48px;background:linear-gradient(135deg,#0d6e3f,#00e5ff);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 28px rgba(0,229,255,0.3);}
+.hero-brand{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;letter-spacing:-1.5px;color:var(--text);}
+.hero-brand span{color:var(--accent);}
+.hero-tag{font-size:13px;color:var(--text2);margin-bottom:6px;}
+.hero-sub{font-size:12px;color:var(--text3);}
+.hero-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.hero-chip{background:rgba(0,229,255,0.08);border:1px solid var(--border2);border-radius:20px;padding:5px 12px;font-size:11px;color:var(--accent);font-weight:600;}
+
+.home-modules{padding:20px 16px 0;}
+.section-title{font-size:12px;font-weight:600;color:var(--text3);letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;}
+
+.module-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;}
+.module-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  padding:18px 16px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+.module-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .25s;pointer-events:none;}
+.module-card:active{transform:scale(0.97);}
+.module-card.nav-mod::before{background:radial-gradient(circle at 50% 50%,rgba(0,255,136,0.08),transparent 70%);}
+.module-card.scan-mod::before{background:radial-gradient(circle at 50% 50%,rgba(0,229,255,0.08),transparent 70%);}
+.module-card.dash-mod::before{background:radial-gradient(circle at 50% 50%,rgba(124,58,237,0.08),transparent 70%);}
+.module-card.pred-mod::before{background:radial-gradient(circle at 50% 50%,rgba(255,214,10,0.06),transparent 70%);}
+.module-card:hover::before{opacity:1;}
+.mod-icon{font-size:32px;margin-bottom:10px;display:block;}
+.mod-name{font-size:14px;font-weight:700;margin-bottom:4px;}
+.mod-desc{font-size:11px;color:var(--text3);line-height:1.4;}
+.mod-badge{position:absolute;top:12px;right:12px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;}
+.badge-live{background:rgba(0,255,136,0.15);color:var(--green);border:1px solid rgba(0,255,136,0.25);}
+.badge-ai{background:rgba(0,229,255,0.12);color:var(--accent);border:1px solid rgba(0,229,255,0.2);}
+
+.home-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 16px 20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 12px;text-align:center;}
+.stat-val{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:600;color:var(--accent);}
+.stat-lbl{font-size:10px;color:var(--text3);margin-top:3px;}
+
+.home-alert{margin:0 16px 20px;background:linear-gradient(135deg,rgba(255,59,92,0.1),rgba(124,58,237,0.08));border:1px solid rgba(255,59,92,0.2);border-radius:16px;padding:16px;}
+.ha-hdr{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.ha-icon{font-size:22px;}
+.ha-title{font-size:13px;font-weight:700;color:var(--red);}
+.ha-body{font-size:12px;color:var(--text2);line-height:1.5;}
+
+/* ══════════════════════════════════════════════
+   ────────────── NAVIGATOR PAGE ──────────────
+══════════════════════════════════════════════ */
+/* Onboarding */
+#navOnboard{
+  position:absolute;inset:0;background:var(--bg);z-index:100;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:24px 20px;overflow-y:auto;
+}
+.ob-logo{display:flex;align-items:center;gap:12px;margin-bottom:8px;}
+.ob-bolt{width:46px;height:46px;background:linear-gradient(135deg,#0d6e3f,#00e5ff);border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 24px rgba(0,229,255,0.3);}
+.ob-brand{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;letter-spacing:-1px;}
+.ob-brand span{color:#23c47a;}
+.ob-sub{color:var(--text2);font-size:13px;margin-bottom:28px;}
+.ob-card{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:20px;width:100%;max-width:460px;margin-bottom:12px;}
+.ob-card h3{font-size:10px;font-weight:700;color:var(--text3);letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;}
+.bike-search-wrap{position:relative;margin-bottom:10px;}
+.bike-search-wrap input{width:100%;padding:10px 16px 10px 40px;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:'Outfit',sans-serif;outline:none;transition:border .2s;}
+.bike-search-wrap input:focus{border-color:#23c47a;}
+.bike-search-wrap .si{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:16px;opacity:0.5;}
+#bikeDropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;z-index:200;display:none;max-height:180px;overflow-y:auto;}
+.bike-opt{padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);}
+.bike-opt:last-child{border:none;}
+.bike-opt:hover{background:var(--surface3);}
+.bo-icon{width:26px;height:26px;background:rgba(0,0,0,0.3);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;}
+.bo-name{font-weight:500;}
+.bo-spec{font-size:11px;color:var(--text3);}
+.selected-bike{background:rgba(0,0,0,0.3);border:1px solid var(--border2);border-radius:10px;padding:10px 14px;display:none;align-items:center;gap:10px;margin-bottom:10px;}
+.sb-icon{width:32px;height:32px;background:var(--surface);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.sb-name{font-size:13px;font-weight:600;}
+.sb-spec{font-size:11px;color:var(--text3);}
+.sb-change{margin-left:auto;font-size:12px;color:#23c47a;cursor:pointer;text-decoration:underline;}
+.batt-row{display:flex;align-items:center;gap:10px;margin-top:4px;}
+.batt-row label{font-size:12px;color:var(--text2);white-space:nowrap;}
+.batt-row input[type=range]{flex:1;accent-color:#23c47a;}
+.batt-val{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:#23c47a;min-width:34px;}
+.ob-start{width:100%;max-width:460px;padding:14px;background:linear-gradient(90deg,#0d6e3f,#23c47a);border:none;border-radius:10px;font-size:15px;font-weight:700;color:#000;cursor:pointer;font-family:'Outfit',sans-serif;transition:opacity .2s;}
+.ob-start:hover{opacity:0.9;}
+.ob-start:disabled{opacity:0.3;cursor:not-allowed;}
+.location-input{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:10px;padding:9px 12px;transition:border .2s;}
+.location-input:focus-within{border-color:#23c47a;}
+.location-input input{flex:1;background:none;border:none;outline:none;font-size:13px;color:var(--text);font-family:'Outfit',sans-serif;}
+
+/* Navigator App */
+#navApp{display:none;flex-direction:column;height:100%;position:absolute;inset:0;}
+.nav-hdr{height:50px;background:rgba(7,16,26,0.95);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;gap:12px;flex-shrink:0;backdrop-filter:blur(10px);}
+.nav-hdr-logo{display:flex;align-items:center;gap:6px;}
+.nav-hdr-bolt{width:24px;height:24px;background:linear-gradient(135deg,#0d6e3f,#23c47a);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.nav-hdr-brand{font-size:15px;font-weight:700;}
+.nav-hdr-brand span{color:#23c47a;}
+.bike-pill{background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:3px 10px 3px 7px;display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;}
+.hdr-spacer{flex:1;}
+.hdr-stats{display:flex;gap:14px;}
+.hdr-stat .hs-val{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;}
+.hdr-stat .hs-lbl{font-size:9px;color:var(--text3);}
+.hdr-stat.green .hs-val{color:#23c47a;}
+.hdr-stat.blue .hs-val{color:#2196f3;}
+.hdr-stat.amber .hs-val{color:#e8850a;}
+.ai-pill{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:4px 10px;font-size:10px;font-weight:600;cursor:pointer;}
+.ai-dot{width:6px;height:6px;background:#23c47a;border-radius:50%;animation:pulse2 1.4s ease-in-out infinite;}
+.ai-dot.thinking{background:#e8850a;animation:pulse2 0.5s ease-in-out infinite;}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:0.3}}
+.nav-main{display:flex;flex:1;overflow:hidden;}
+/* On mobile: stack sidebar above map */
+@media(max-width:700px){
+  .nav-main{flex-direction:column;}
+  .nav-sidebar{width:100%;height:260px;border-right:none;border-bottom:1px solid var(--border);overflow-y:auto;}
+  .map-wrap{flex:1;min-height:0;}
+}
+@media(min-width:701px){
+  .nav-sidebar{width:300px;flex-shrink:0;}
+  .map-wrap{flex:1;}
+}
+.nav-sidebar{background:rgba(7,16,26,0.97);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;}
+.sb-search{padding:10px;border-bottom:1px solid var(--border);}
+.go-btn{padding:6px 12px;background:#23c47a;color:#000;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;}
+.cost-panel{padding:10px;border-bottom:1px solid var(--border);}
+.cost-panel-title{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:0.8px;text-transform:uppercase;margin-bottom:7px;}
+.cost-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px;}
+.cost-cell{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:6px;text-align:center;}
+.cc-val{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:#23c47a;}
+.cc-lbl{font-size:9px;color:var(--text3);margin-top:1px;}
+.cost-detail{background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:8px;padding:8px;}
+.cd-row{display:flex;justify-content:space-between;padding:2px 0;font-size:11px;border-bottom:1px solid var(--border);}
+.cd-row:last-child{border:none;}
+.cdr-label{color:var(--text2);}
+.cdr-val{font-family:'JetBrains Mono',monospace;font-weight:600;}
+.cdr-val.green{color:#23c47a;}
+.cdr-val.amber{color:#e8850a;}
+.ai-rec{margin:10px;background:linear-gradient(135deg,rgba(0,229,255,0.05),rgba(0,255,136,0.03));border:1px solid var(--border2);border-radius:12px;padding:10px;}
+.ai-rec-hdr{font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#23c47a;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+.ai-live-badge{display:inline-flex;align-items:center;gap:3px;background:rgba(35,196,122,0.1);border:1px solid var(--border2);border-radius:20px;padding:2px 7px;font-size:9px;cursor:pointer;}
+.ai-live-dot{width:4px;height:4px;background:#23c47a;border-radius:50%;animation:pulse2 1s infinite;}
+.ai-rec-msg{font-size:12px;line-height:1.6;color:#b8f5da;min-height:32px;}
+.ai-cursor{display:inline-block;width:2px;height:12px;background:#23c47a;margin-left:1px;vertical-align:middle;animation:blink2 0.7s infinite;}
+@keyframes blink2{0%,100%{opacity:1}50%{opacity:0}}
+.station-list{flex:1;padding:0 10px 10px;}
+.st-header{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:0.8px;text-transform:uppercase;padding:8px 0 6px;display:flex;align-items:center;justify-content:space-between;}
+.st-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:6px;cursor:pointer;transition:all .2s;}
+.st-card:hover,.st-card.active{border-color:#23c47a;background:var(--surface2);}
+.st-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+.st-name{font-size:13px;font-weight:600;}
+.st-addr{font-size:10px;color:var(--text3);margin-top:1px;}
+.badge{font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;}
+.badge-avail{background:rgba(35,196,122,0.15);color:#23c47a;border:1px solid rgba(35,196,122,0.3);}
+.badge-fast{background:rgba(33,150,243,0.15);color:#2196f3;border:1px solid rgba(33,150,243,0.3);}
+.badge-busy{background:rgba(232,133,10,0.15);color:#e8850a;border:1px solid rgba(232,133,10,0.3);}
+.st-meta{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;}
+.st-meta-chip{background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:20px;padding:2px 7px;font-size:10px;color:var(--text2);}
+.st-cost-strip{background:rgba(0,0,0,0.3);border-radius:7px;padding:6px 8px;margin-bottom:6px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;}
+.scs-item{text-align:center;}
+.scs-val{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:#23c47a;}
+.scs-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;}
+.nav-btn{width:100%;padding:8px;background:rgba(26,122,82,0.3);color:var(--text);border:1px solid #23c47a;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:4px;}
+.nav-btn:hover{background:#23c47a;color:#000;}
+.nav-btn.active-nav{background:rgba(229,57,53,0.3);border-color:#e53935;color:#ff6b6b;}
+.map-wrap{flex:1;position:relative;overflow:hidden;min-height:0;}
+#navMap{width:100%;height:100%;}
+.leaflet-control-zoom a{background:var(--surface2)!important;color:#23c47a!important;border-color:var(--border2)!important;font-weight:700;}
+.leaflet-control-attribution{background:rgba(7,16,26,0.85)!important;color:var(--text3)!important;font-size:10px!important;}
+.leaflet-control-attribution a{color:#23c47a!important;}
+.leaflet-popup-content-wrapper{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,0.5);}
+.leaflet-popup-tip{background:var(--surface2);}
+.leaflet-popup-content{margin:12px 14px;font-family:'Outfit',sans-serif;font-size:13px;}
+.st-popup-name{font-weight:700;font-size:14px;margin-bottom:6px;color:#23c47a;}
+.st-popup-row{font-size:12px;color:var(--text2);margin-bottom:3px;}
+.st-popup-btn{margin-top:10px;width:100%;padding:8px;background:rgba(26,122,82,0.5);color:white;border:1px solid #23c47a;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;}
+.direction-panel{position:absolute;top:10px;left:10px;width:270px;background:white;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,0.4);overflow:hidden;display:none;z-index:1000;}
+.direction-panel.show{display:block;}
+.dp-header{background:#1a73e8;color:white;padding:10px 12px;display:flex;align-items:center;gap:8px;}
+.dp-arrow-box{width:38px;height:38px;background:rgba(255,255,255,0.2);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.dp-main-text{font-size:13px;font-weight:600;line-height:1.3;}
+.dp-dist-text{font-size:10px;opacity:0.85;margin-top:1px;}
+.dp-next{padding:7px 12px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:6px;background:#f8f9fa;}
+.dp-next-label{font-size:10px;color:#666;}
+.dp-next-road{font-size:10px;font-weight:500;color:#333;}
+.dp-steps{max-height:160px;overflow-y:auto;}
+.dp-step{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid #f5f5f5;}
+.dp-step.active-step{background:#e8f5e9;}
+.dp-step.done-step{opacity:0.4;}
+.dp-step-icon{width:26px;height:26px;border-radius:50%;background:#e8f0fe;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+.dp-step.active-step .dp-step-icon{background:#1a73e8;}
+.dp-step-text{flex:1;font-size:10px;color:#333;line-height:1.4;}
+.dp-step-dist{font-size:9px;color:#666;white-space:nowrap;}
+.dp-eta-bar{padding:8px 12px;background:#1a73e8;display:flex;justify-content:space-between;align-items:center;}
+.dp-eta-item{text-align:center;color:white;}
+.dp-eta-val{font-size:12px;font-weight:700;}
+.dp-eta-lbl{font-size:9px;opacity:0.8;}
+.arrived{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:white;border:2px solid #23c47a;border-radius:14px;padding:12px 20px;display:none;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,0.2);font-size:13px;font-weight:600;color:#1a1a1a;z-index:2000;white-space:nowrap;}
+.arrived.show{display:flex;}
+.nav-progress{position:absolute;bottom:0;left:0;right:0;height:3px;background:rgba(0,0,0,0.1);z-index:1000;}
+.nav-progress-fill{height:100%;background:linear-gradient(90deg,#1a73e8,#23c47a);width:0;transition:width .4s;}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:2px;}
+
+/* ══════════════════════════════════════════════
+   ────────────── SCANNER PAGE ──────────────
+══════════════════════════════════════════════ */
+#pageScanner{overflow-y:auto;}
+.scan-page-inner{max-width:480px;margin:0 auto;padding:16px 16px 80px;}
+.scan-header{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;}
+.scan-logo{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--accent);}
+.scan-logo span{color:var(--text);}
+.shield-badge{margin-left:auto;background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.25);border-radius:20px;padding:3px 10px;font-size:10px;font-weight:600;color:var(--green);font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:5px;}
+.sdot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:blink3 1.5s infinite;}
+@keyframes blink3{0%,100%{opacity:1}50%{opacity:0.3}}
+.scan-screen{display:none;}
+.scan-screen.active{display:block;animation:fadeUp .3s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.scan-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;margin-bottom:10px;}
+.mode-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border);}
+.mode-tab{padding:12px;text-align:center;font-size:12px;font-weight:700;cursor:pointer;color:var(--text3);transition:all .2s;border:none;background:none;font-family:'Outfit',sans-serif;}
+.mode-tab.active{color:var(--accent);background:rgba(0,229,255,0.05);border-bottom:2px solid var(--accent);}
+.camera-wrap{position:relative;width:100%;aspect-ratio:1;max-height:60vw;background:#000;overflow:hidden;}
+#scanVideo{width:100%;height:100%;object-fit:cover;display:block;}
+#scanCanvas{display:none;}
+.scan-overlay-ui{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.scan-box{width:58%;aspect-ratio:1;position:relative;}
+.scan-box::before,.scan-box::after,.scan-box .cbr,.scan-box .cbl{content:'';position:absolute;width:24px;height:24px;border-color:var(--accent);border-style:solid;}
+.scan-box::before{top:0;left:0;border-width:3px 0 0 3px;border-radius:4px 0 0 0;}
+.scan-box::after{top:0;right:0;border-width:3px 3px 0 0;border-radius:0 4px 0 0;}
+.scan-box .cbr{bottom:0;right:0;border-width:0 3px 3px 0;border-radius:0 0 4px 0;}
+.scan-box .cbl{bottom:0;left:0;border-width:0 0 3px 3px;border-radius:0 0 0 4px;}
+.scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scanA 2s linear infinite;top:0;}
+@keyframes scanA{0%{top:0}50%{top:calc(100% - 2px)}100%{top:0}}
+.status-pill{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(7,16,26,0.88);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:24px;padding:5px 13px;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px;white-space:nowrap;}
+.cam-start-btn{position:absolute;inset:0;background:rgba(5,10,20,0.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer;border:none;color:var(--text);font-family:'Outfit',sans-serif;width:100%;}
+.cam-start-btn .icon{font-size:46px;}
+.cam-start-btn .lbl{font-size:15px;font-weight:800;}
+.cam-start-btn .sub{font-size:11px;color:var(--text3);text-align:center;padding:0 20px;line-height:1.4;}
+.notice{background:rgba(255,214,10,0.07);border:1px solid rgba(255,214,10,0.2);border-radius:9px;padding:9px 13px;margin:10px 13px 0;font-size:11px;color:var(--yellow);line-height:1.6;display:none;}
+.notice.show{display:block;}
+.notice code{background:rgba(255,214,10,0.15);padding:1px 4px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:10px;}
+.upload-zone{margin:13px;border:2px dashed var(--border);border-radius:13px;padding:26px 20px;text-align:center;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;}
+.upload-zone:hover{border-color:var(--accent);background:rgba(0,229,255,0.03);}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+#scanPreviewWrap{margin:0 13px 12px;border-radius:11px;overflow:hidden;display:none;}
+#scanPreviewImg{width:100%;display:block;border-radius:11px;}
+#scanPreviewCanvas{display:none;}
+.demo-section{padding:10px 13px 13px;}
+.demo-label{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--text3);margin-bottom:7px;letter-spacing:0.5px;}
+.demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.demo-btn{padding:9px 8px;border-radius:9px;border:1px solid var(--border);background:var(--surface2);font-family:'Outfit',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;color:var(--text);text-align:left;display:flex;align-items:center;gap:7px;}
+.demo-btn.safe-demo{border-color:rgba(0,255,136,0.25);color:var(--green);}
+.demo-btn.safe-demo:hover{background:rgba(0,255,136,0.07);}
+.demo-btn.fake-demo{border-color:rgba(255,59,92,0.25);color:var(--red);}
+.demo-btn.fake-demo:hover{background:rgba(255,59,92,0.07);}
+.demo-btn .dico{font-size:17px;}
+.demo-btn .dtxt{font-size:10px;color:var(--text3);font-weight:400;display:block;margin-top:1px;}
+.ai-block{margin:0 13px 13px;padding:11px 13px;background:var(--surface2);border-radius:11px;border:1px solid var(--border);display:flex;align-items:flex-start;gap:9px;min-height:44px;}
+.ai-lbl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);font-weight:500;white-space:nowrap;margin-top:1px;}
+#scanAiText{font-size:12px;line-height:1.5;color:var(--text2);}
+.scan-controls{padding:0 13px 13px;display:flex;gap:7px;}
+.sbtn{flex:1;padding:12px;border-radius:11px;border:none;font-family:'Outfit',sans-serif;font-weight:700;font-size:13px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:5px;}
+.sbtn:disabled{opacity:0.4;cursor:not-allowed;}
+.sbtn-primary{background:var(--accent);color:#000;}
+.sbtn-primary:not(:disabled):hover{filter:brightness(1.1);}
+.sbtn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.sbtn-danger{background:var(--red);color:#fff;}
+.threat-banner{padding:16px 18px;display:flex;align-items:center;gap:13px;}
+.threat-banner.safe{background:rgba(0,255,136,0.07);border-bottom:1px solid rgba(0,255,136,0.18);}
+.threat-banner.danger{background:rgba(255,59,92,0.07);border-bottom:1px solid rgba(255,59,92,0.18);}
+.threat-banner.warning{background:rgba(255,214,10,0.06);border-bottom:1px solid rgba(255,214,10,0.18);}
+.threat-icon{font-size:32px;flex-shrink:0;}
+.threat-title{font-size:16px;font-weight:800;}
+.threat-desc{font-size:11px;color:var(--text2);margin-top:2px;}
+.qr-raw{padding:10px 18px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text3);word-break:break-all;border-bottom:1px solid var(--border);line-height:1.5;background:rgba(0,0,0,0.2);}
+.scan-details{padding:12px 18px;display:grid;grid-template-columns:1fr 1fr;gap:10px;border-bottom:1px solid var(--border);}
+.d-lbl{font-size:10px;color:var(--text3);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:0.5px;}
+.d-val{font-size:13px;font-weight:700;margin-top:2px;}
+.ai-full{padding:13px 18px;border-bottom:1px solid var(--border);}
+.ai-full-lbl{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--accent);margin-bottom:7px;}
+#scanAiFull{font-size:12px;line-height:1.7;}
+.result-actions{padding:14px 18px;display:flex;gap:9px;}
+.pay-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;margin-bottom:10px;}
+.pay-header{background:linear-gradient(135deg,#0d1f3c,#160f30);padding:24px 18px 20px;text-align:center;border-bottom:1px solid var(--border);position:relative;overflow:hidden;}
+.pay-header::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(0,229,255,0.07),transparent 70%);pointer-events:none;}
+.pay-currency{font-size:16px;font-weight:600;color:var(--text3);}
+.pay-amount{font-size:52px;font-weight:800;color:var(--accent);letter-spacing:-2px;line-height:1;}
+.pay-station{font-size:12px;color:var(--text2);margin-top:6px;}
+.verified-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.2);border-radius:20px;padding:3px 10px;font-size:10px;color:var(--green);font-weight:700;margin-top:8px;}
+.pay-steps{display:flex;align-items:center;justify-content:center;gap:5px;padding:12px 18px;border-bottom:1px solid var(--border);}
+.pstep{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--text3);transition:all .3s;flex-shrink:0;}
+.pstep.active{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,0.08);}
+.pstep.done{border-color:var(--green);background:var(--green);color:#000;}
+.pstep-line{flex:1;height:2px;background:var(--border);border-radius:2px;transition:all .3s;}
+.pstep-line.done{background:var(--green);}
+.pay-section{padding:14px 18px;border-bottom:1px solid var(--border);}
+.pay-section-lbl{font-size:10px;color:var(--text3);margin-bottom:9px;font-family:'JetBrains Mono',monospace;text-transform:uppercase;}
+.method-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+.mth-btn{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px 6px;text-align:center;cursor:pointer;transition:all .2s;color:var(--text);font-family:'Outfit',sans-serif;font-size:11px;font-weight:700;}
+.mth-btn.sel,.mth-btn:hover{border-color:var(--accent);background:rgba(0,229,255,0.07);color:var(--accent);}
+.mth-icon{font-size:20px;display:block;margin-bottom:3px;}
+.upi-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px 13px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;outline:none;transition:border-color .2s;}
+.upi-input:focus{border-color:var(--accent);}
+.pin-dots{display:flex;gap:10px;justify-content:center;margin-bottom:14px;}
+.pin-dot{width:13px;height:13px;border-radius:50%;border:2px solid var(--border);transition:all .2s;}
+.pin-dot.filled{background:var(--accent);border-color:var(--accent);transform:scale(1.1);}
+.pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:250px;margin:0 auto;}
+.pin-key{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:14px;text-align:center;cursor:pointer;font-family:'Outfit',sans-serif;font-size:18px;font-weight:700;color:var(--text);transition:all .15s;user-select:none;}
+.pin-key:active{background:var(--accent);color:#000;transform:scale(0.93);}
+.pin-key.del{font-size:12px;color:var(--text2);}
+.pay-actions{padding:14px 18px;display:flex;gap:9px;}
+.proc-overlay{position:fixed;inset:0;background:rgba(7,16,26,0.94);backdrop-filter:blur(10px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9998;}
+.proc-overlay.show{display:flex;}
+.proc-ring{width:72px;height:72px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--accent);animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-title{font-size:17px;font-weight:800;color:var(--accent);}
+.proc-steps{font-size:11px;color:var(--text2);font-family:'JetBrains Mono',monospace;text-align:center;}
+.success-card{background:var(--surface);border:1px solid rgba(0,255,136,0.25);border-radius:18px;padding:32px 20px;text-align:center;position:relative;overflow:hidden;}
+.success-card::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(0,255,136,0.05),transparent 60%);pointer-events:none;}
+.success-ring{width:88px;height:88px;border-radius:50%;background:radial-gradient(circle,rgba(0,255,136,0.12) 0%,transparent 70%);border:3px solid var(--green);display:flex;align-items:center;justify-content:center;font-size:40px;margin:0 auto 18px;animation:pop .5s cubic-bezier(.175,.885,.32,1.275);}
+@keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.suc-title{font-size:22px;font-weight:800;color:var(--green);margin-bottom:5px;}
+.suc-sub{font-size:12px;color:var(--text2);margin-bottom:18px;}
+.suc-receipt{background:var(--surface2);border:1px solid var(--border);border-radius:13px;padding:14px;margin-bottom:18px;text-align:left;}
+.rcpt-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.rcpt-row:last-child{border-bottom:none;}
+.rcpt-lbl{color:var(--text2);}
+.rcpt-val{font-weight:700;font-family:'JetBrains Mono',monospace;font-size:11px;}
+.rcpt-val.green{color:var(--green);}
+.spinner{width:15px;height:15px;border:2px solid rgba(0,229,255,0.2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:middle;margin-right:5px;}
+.cur{animation:blink3 .7s step-end infinite;}
+
+/* ══════════════════════════════════════════════
+   ────────────── DASHBOARD PAGE ──────────────
+══════════════════════════════════════════════ */
+#pageDash{overflow-y:auto;}
+.dash-inner{padding:14px 16px;max-width:900px;margin:0 auto;}
+/* Reuse same green dashboard styles with adapted colors */
+.dash-hdr{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;}
+.dash-bolt{width:32px;height:32px;background:linear-gradient(135deg,#1a9e5c,#23c47a);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.dash-brand{font-size:16px;font-weight:700;}
+.dash-brand span{color:#23c47a;}
+.dash-badge{background:rgba(124,58,237,0.15);color:#a78bfa;font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;margin-left:4px;}
+.dash-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.dash-live{display:flex;align-items:center;gap:4px;font-size:11px;color:#23c47a;font-weight:600;}
+.live-dot{width:6px;height:6px;background:#23c47a;border-radius:50%;animation:blink3 1.2s ease-in-out infinite;}
+.fraud-ticker{background:linear-gradient(90deg,#7f1d1d,#991b1b);border-radius:12px;padding:9px 14px;margin-bottom:13px;display:flex;align-items:center;gap:9px;color:white;overflow:hidden;}
+.ft-text{font-size:12px;font-weight:500;white-space:nowrap;animation:ticker 18s linear infinite;}
+@keyframes ticker{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
+.ft-count{background:rgba(255,255,255,0.2);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;font-family:'JetBrains Mono',monospace;}
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:13px;}
+@media(max-width:600px){.metrics{grid-template-columns:1fr 1fr;}}
+.metric-card{background:var(--surface);border-radius:12px;padding:12px 14px;border:1px solid var(--border);}
+.mc-icon{font-size:18px;margin-bottom:6px;}
+.mc-val{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1;margin-bottom:2px;}
+.mc-val.green{color:#23c47a;}
+.mc-val.blue{color:#2196f3;}
+.mc-val.amber{color:#e07b00;}
+.mc-val.red{color:#e53935;}
+.mc-label{font-size:11px;color:var(--text3);}
+.mc-delta{font-size:10px;font-weight:600;margin-top:3px;}
+.mc-delta.up{color:#23c47a;}
+.mc-delta.down{color:#e53935;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+@media(max-width:600px){.two-col{grid-template-columns:1fr;}}
+.dcard{background:var(--surface);border-radius:14px;padding:16px;border:1px solid var(--border);}
+.dcard-title{font-size:11px;font-weight:600;color:var(--text3);letter-spacing:0.6px;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
+.dbadge{font-size:9px;font-weight:600;padding:2px 7px;border-radius:20px;}
+.slot-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;}
+.dslot{border-radius:8px;padding:10px 6px;text-align:center;border:1.5px solid transparent;transition:all .3s;cursor:pointer;}
+.dslot.free{background:rgba(0,255,136,0.08);border-color:rgba(0,255,136,0.25);}
+.dslot.busy{background:rgba(255,214,10,0.07);border-color:rgba(255,214,10,0.25);}
+.dslot.offline{background:var(--surface2);border-color:var(--border);}
+.dslot.fault{background:rgba(255,59,92,0.08);border-color:rgba(255,59,92,0.25);}
+.dslot-num{font-size:16px;margin-bottom:3px;}
+.dslot-label{font-size:9px;font-weight:600;}
+.dslot.free .dslot-label{color:var(--green);}
+.dslot.busy .dslot-label{color:var(--yellow);}
+.dslot.offline .dslot-label{color:var(--text3);}
+.dslot.fault .dslot-label{color:var(--red);}
+.dslot-user{font-size:8px;color:var(--text3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.slot-legend{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.sl-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text2);}
+.sl-dot{width:7px;height:7px;border-radius:2px;}
+.fraud-list{display:flex;flex-direction:column;gap:7px;}
+.fraud-item{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border-radius:8px;border:1px solid var(--border);}
+.fraud-item.critical{background:rgba(255,59,92,0.07);border-color:rgba(255,59,92,0.2);}
+.fraud-item.warning{background:rgba(255,214,10,0.06);border-color:rgba(255,214,10,0.2);}
+.fraud-item.blocked{background:rgba(0,255,136,0.06);border-color:rgba(0,255,136,0.2);}
+.fi-icon{font-size:15px;flex-shrink:0;margin-top:1px;}
+.fi-type{font-size:11px;font-weight:600;}
+.fi-desc{font-size:10px;color:var(--text2);margin-top:2px;line-height:1.4;}
+.fi-time{font-size:9px;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-top:2px;}
+.fi-badge{margin-left:auto;font-size:9px;font-weight:600;padding:2px 7px;border-radius:20px;white-space:nowrap;height:fit-content;}
+.fi-badge.blocked{background:rgba(0,255,136,0.1);color:var(--green);}
+.fi-badge.warning{background:rgba(255,214,10,0.1);color:var(--yellow);}
+.fi-badge.critical{background:rgba(255,59,92,0.1);color:var(--red);}
+.chart-wrap{height:150px;position:relative;}
+.user-list{display:flex;flex-direction:column;gap:5px;}
+.user-row{display:flex;align-items:center;gap:9px;padding:7px 9px;background:var(--surface2);border-radius:8px;}
+.user-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;}
+.user-name{font-size:12px;font-weight:500;flex:1;}
+.user-visits{font-size:10px;color:var(--text3);}
+.user-spent{font-size:12px;font-weight:600;font-family:'JetBrains Mono',monospace;color:#23c47a;}
+.activity-list{display:flex;flex-direction:column;gap:5px;max-height:250px;overflow-y:auto;}
+.activity-item{display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border-radius:8px;background:var(--surface2);font-size:11px;}
+.act-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+.act-main{flex:1;line-height:1.5;color:var(--text2);}
+.act-time{font-size:9px;color:var(--text3);font-family:'JetBrains Mono',monospace;white-space:nowrap;}
+.alert-card{background:linear-gradient(135deg,rgba(127,29,29,0.4),rgba(127,29,29,0.2));border:1px solid rgba(255,59,92,0.2);border-radius:14px;padding:16px;margin-bottom:12px;}
+.alc-hdr{display:flex;align-items:center;gap:9px;margin-bottom:9px;}
+.alc-icon{width:34px;height:34px;background:rgba(255,59,92,0.15);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.alc-title{font-size:14px;font-weight:700;color:var(--red);}
+.alc-sub{font-size:11px;color:var(--text2);margin-top:2px;}
+.alc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px;}
+.alcs-item{background:rgba(255,59,92,0.1);border-radius:8px;padding:9px;text-align:center;}
+.alcs-val{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--red);}
+.alcs-lbl{font-size:9px;color:var(--text2);margin-top:1px;}
+
+/* ══════════════════════════════════════════════
+   AUTH OVERLAY
+══════════════════════════════════════════════ */
+#authOverlay{position:fixed;inset:0;z-index:99999;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto;}
+#authOverlay.hidden{display:none;}
+#splashScreen{position:fixed;inset:0;z-index:100000;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+#splashScreen.hidden{display:none;}
+.splash-bolt{width:80px;height:80px;background:linear-gradient(135deg,#0d6e3f,#00e5ff);border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:38px;box-shadow:0 0 48px rgba(0,229,255,0.35);animation:splashPop .6s cubic-bezier(.175,.885,.32,1.275);}
+@keyframes splashPop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.splash-brand{font-family:'Syne',sans-serif;font-size:40px;font-weight:800;letter-spacing:-2px;animation:fadeInUp .6s .3s both;}
+.splash-brand span{color:var(--accent);}
+.splash-sub{font-size:13px;color:var(--text2);animation:fadeInUp .6s .5s both;}
+.splash-loader{width:48px;height:3px;background:var(--surface);border-radius:2px;overflow:hidden;margin-top:12px;animation:fadeInUp .4s .7s both;}
+.splash-loader-fill{height:100%;background:linear-gradient(90deg,var(--green),var(--accent));border-radius:2px;animation:loadBar 1.6s ease forwards;}
+@keyframes loadBar{from{width:0}to{width:100%}}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.auth-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px 40px;min-height:100vh;background:radial-gradient(ellipse at 30% 30%,rgba(0,229,255,0.04),transparent 60%),radial-gradient(ellipse at 70% 80%,rgba(0,255,136,0.03),transparent 50%);}
+.auth-logo{display:flex;align-items:center;gap:12px;margin-bottom:24px;}
+.auth-bolt{width:42px;height:42px;background:linear-gradient(135deg,#0d6e3f,#00e5ff);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 20px rgba(0,229,255,0.3);}
+.auth-brand{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-1px;}
+.auth-brand span{color:var(--accent);}
+.auth-card{background:var(--surface);border:1px solid var(--border2);border-radius:24px;padding:28px 24px;width:100%;max-width:400px;}
+.auth-title{font-size:20px;font-weight:800;margin-bottom:4px;}
+.auth-sub{font-size:13px;color:var(--text3);margin-bottom:24px;}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;}
+.role-btn{padding:14px 10px;border-radius:14px;border:2px solid var(--border);background:var(--surface2);cursor:pointer;font-family:'Outfit',sans-serif;transition:all .2s;color:var(--text);text-align:center;}
+.role-btn.sel{border-color:var(--accent);background:rgba(0,229,255,0.07);}
+.role-btn:active{transform:scale(0.97);}
+.role-icon{font-size:26px;display:block;margin-bottom:6px;}
+.role-name{font-size:13px;font-weight:700;}
+.role-desc{font-size:10px;color:var(--text3);margin-top:2px;}
+.auth-field{margin-bottom:14px;}
+.auth-field label{display:block;font-size:11px;font-weight:600;color:var(--text3);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:6px;}
+.auth-input-wrap{position:relative;}
+.auth-input-wrap .field-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;opacity:0.5;}
+.auth-input{width:100%;padding:11px 14px 11px 38px;background:var(--surface2);border:1px solid var(--border);border-radius:11px;color:var(--text);font-family:'Outfit',sans-serif;font-size:14px;outline:none;transition:border .2s;}
+.auth-input:focus{border-color:var(--accent);}
+.auth-input.no-icon{padding-left:14px;}
+.show-pass{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:14px;opacity:0.5;color:var(--text);}
+.show-pass:hover{opacity:1;}
+.pass-strength{height:3px;border-radius:2px;margin-top:5px;transition:all .3s;background:var(--border);}
+.pass-strength-lbl{font-size:10px;color:var(--text3);margin-top:3px;}
+.auth-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.auth-select{width:100%;padding:11px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:11px;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;outline:none;cursor:pointer;}
+.auth-select:focus{border-color:var(--accent);}
+.auth-terms{font-size:11px;color:var(--text3);text-align:center;margin:12px 0 18px;line-height:1.5;}
+.auth-terms strong{color:var(--accent);}
+.auth-submit{width:100%;padding:14px;background:linear-gradient(90deg,#0d6e3f,#00e5ff);border:none;border-radius:12px;font-size:15px;font-weight:800;color:#000;cursor:pointer;font-family:'Outfit',sans-serif;transition:opacity .2s,transform .15s;}
+.auth-submit:hover{opacity:0.9;}
+.auth-submit:active{transform:scale(0.98);}
+.auth-submit:disabled{opacity:0.35;cursor:not-allowed;}
+.auth-divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--text3);font-size:12px;}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+.auth-switch{text-align:center;font-size:13px;color:var(--text2);margin-top:16px;}
+.auth-link{color:var(--accent);font-weight:700;cursor:pointer;text-decoration:none;}
+.auth-link:hover{text-decoration:underline;}
+.auth-error{background:rgba(255,59,92,0.1);border:1px solid rgba(255,59,92,0.25);border-radius:9px;padding:9px 12px;font-size:12px;color:var(--red);margin-bottom:12px;display:none;}
+.auth-error.show{display:block;}
+.auth-success{background:rgba(0,255,136,0.08);border:1px solid rgba(0,255,136,0.2);border-radius:9px;padding:9px 12px;font-size:12px;color:var(--green);margin-bottom:12px;display:none;}
+.auth-success.show{display:block;}
+.auth-steps{display:flex;gap:6px;margin-bottom:20px;}
+.auth-step{flex:1;height:4px;border-radius:2px;background:var(--border);transition:background .3s;}
+.auth-step.done{background:var(--green);}
+.auth-step.active{background:var(--accent);}
+.auth-step-lbl{font-size:10px;color:var(--text3);text-align:center;margin-bottom:8px;}
+
+/* ── PROFILE PAGE ── */
+#pageProfile{overflow-y:auto;}
+.profile-inner{max-width:460px;margin:0 auto;padding:16px 16px 80px;}
+.profile-hero{background:linear-gradient(135deg,#071828,#0f2540);border-radius:20px;padding:24px;margin-bottom:14px;position:relative;overflow:hidden;}
+.profile-hero::before{content:'';position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;border:1px solid rgba(0,229,255,0.1);pointer-events:none;}
+.profile-avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#0d6e3f,#00e5ff);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#000;margin-bottom:12px;box-shadow:0 0 20px rgba(0,229,255,0.25);}
+.profile-name{font-size:20px;font-weight:800;margin-bottom:2px;}
+.profile-email{font-size:12px;color:var(--text2);margin-bottom:10px;}
+.profile-role-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;}
+.badge-rider{background:rgba(0,229,255,0.12);color:var(--accent);border:1px solid rgba(0,229,255,0.25);}
+.badge-owner{background:rgba(124,58,237,0.15);color:#a78bfa;border:1px solid rgba(124,58,237,0.25);}
+.profile-stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.pstat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;text-align:center;}
+.pstat-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--accent);}
+.pstat-lbl{font-size:10px;color:var(--text3);margin-top:2px;}
+.profile-section{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px;}
+.psec-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:12px;}
+.profile-field{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);}
+.profile-field:last-child{border-bottom:none;}
+.pf-icon{font-size:16px;width:24px;text-align:center;flex-shrink:0;}
+.pf-label{font-size:11px;color:var(--text3);flex:1;}
+.pf-value{font-size:13px;font-weight:600;color:var(--text);text-align:right;}
+.profile-history{display:flex;flex-direction:column;gap:7px;}
+.ph-item{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--surface2);border-radius:10px;}
+.ph-icon{font-size:18px;flex-shrink:0;}
+.ph-main{flex:1;}
+.ph-name{font-size:12px;font-weight:600;}
+.ph-time{font-size:10px;color:var(--text3);}
+.ph-amt{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--green);}
+.logout-btn{width:100%;padding:14px;background:rgba(255,59,92,0.1);border:1px solid rgba(255,59,92,0.25);border-radius:14px;color:var(--red);font-size:14px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .2s;margin-top:6px;}
+.logout-btn:hover{background:rgba(255,59,92,0.2);}
+.nav-avatar-ring{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#0d6e3f,#00e5ff);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#000;transition:transform .2s;}
+.nav-item.active .nav-avatar-ring{transform:scale(1.15);}
+
+/* ── PREDICTOR PAGE ── */
+#pagePredictor{overflow-y:auto;}
+.pred-inner{max-width:500px;margin:0 auto;padding:14px 14px 20px;}
+.pred-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:11px 14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;}
+.pred-logo{font-size:15px;font-weight:800;color:var(--yellow);}
+.pred-logo span{color:var(--text);}
+.pred-ai-pill{display:flex;align-items:center;gap:5px;background:rgba(255,214,10,0.08);border:1px solid rgba(255,214,10,0.2);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:600;color:var(--yellow);font-family:'JetBrains Mono',monospace;}
+.pred-ai-dot{width:6px;height:6px;border-radius:50%;background:var(--yellow);animation:blink3 1.5s infinite;}
+.pred-ai-dot.thinking{animation:blink3 .4s infinite;background:var(--accent);}
+@keyframes blink3{0%,100%{opacity:1}50%{opacity:.2}}
+.pred-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px;}
+.pred-card-title{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
+.pred-select{width:100%;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;outline:none;cursor:pointer;margin-bottom:12px;}
+.pred-batt-row{display:flex;align-items:center;gap:10px;}
+.pred-slider-lbl{font-size:11px;color:var(--text3);min-width:72px;}
+.pred-slider-wrap{flex:1;position:relative;height:20px;display:flex;align-items:center;}
+.pred-slider{width:100%;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--surface3);outline:none;}
+.pred-slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--yellow);cursor:pointer;}
+.pred-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--yellow);cursor:pointer;border:none;}
+.pred-slider-val{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--yellow);min-width:52px;text-align:right;}
+.pred-conditions{display:flex;flex-direction:column;gap:12px;}
+.pred-condition{display:flex;align-items:center;gap:10px;}
+.pred-cond-label{font-size:11px;color:var(--text2);min-width:68px;}
+.pred-terrain-btns{display:flex;gap:6px;flex:1;}
+.pred-terrain-btn{flex:1;padding:6px 4px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;cursor:pointer;color:var(--text2);transition:all .2s;}
+.pred-terrain-btn.active{border-color:var(--yellow);background:rgba(255,214,10,.1);color:var(--yellow);}
+.pred-range-display{display:flex;align-items:center;gap:16px;margin-bottom:16px;}
+.pred-range-circle{position:relative;width:120px;height:120px;flex-shrink:0;}
+.pred-arc-svg{width:100%;height:100%;position:absolute;top:0;left:0;}
+.pred-range-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.pred-range-km{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:700;color:var(--yellow);line-height:1;}
+.pred-range-lbl{font-size:10px;color:var(--text3);margin-top:2px;}
+.pred-range-stats{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.pred-rstat{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:9px 10px;}
+.pred-rstat-val{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--text);}
+.pred-rstat-lbl{font-size:9px;color:var(--text3);margin-top:2px;}
+.pred-drain-section{margin-bottom:14px;}
+.pred-drain-label{font-size:10px;color:var(--text3);margin-bottom:6px;font-family:'JetBrains Mono',monospace;}
+.pred-drain-bar{height:20px;background:var(--surface2);border-radius:10px;overflow:hidden;position:relative;margin-bottom:4px;}
+.pred-drain-fill{height:100%;background:linear-gradient(90deg,var(--green),var(--yellow),var(--red));border-radius:10px;transition:width 1s ease;}
+.pred-drain-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);}
+.pred-timeline{display:flex;margin-bottom:14px;border-radius:10px;overflow:hidden;}
+.pred-tl-seg{flex:1;padding:8px 4px;text-align:center;font-size:10px;font-weight:600;}
+.pred-tl-seg .tl-pct{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;}
+.pred-tl-seg .tl-lbl{color:rgba(255,255,255,.7);font-size:9px;margin-top:1px;}
+.pred-ai-box{background:linear-gradient(135deg,rgba(255,214,10,.06),rgba(0,229,255,.03));border:1px solid rgba(255,214,10,.15);border-radius:12px;padding:12px;}
+.pred-ai-box-lbl{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--yellow);margin-bottom:6px;}
+.pred-ai-msg{font-size:12px;line-height:1.7;color:var(--text2);}
+.pred-refresh-btn{background:rgba(255,214,10,.1);border:1px solid rgba(255,214,10,.25);border-radius:8px;padding:4px 10px;font-size:11px;font-weight:700;color:var(--yellow);cursor:pointer;font-family:'Outfit',sans-serif;transition:all .2s;}
+.pred-refresh-btn:hover{background:rgba(255,214,10,.2);}
+.pred-stations{display:flex;flex-direction:column;gap:8px;}
+.pred-stn{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border-radius:10px;border:1px solid var(--border);}
+.pred-stn-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.pred-stn-name{font-size:13px;font-weight:600;flex:1;}
+.pred-stn-dist{font-size:11px;color:var(--text3);}
+.pred-stn-status{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     GLOBAL BOTTOM NAVIGATION
+══════════════════════════════════════ -->
+<nav id="globalNav">
+  <button class="nav-item active" id="navHome" onclick="switchPage('home')">
+    <span class="nav-icon">⚡</span>
+    <span class="nav-label">Home</span>
+    <span class="nav-pip"></span>
+  </button>
+  <button class="nav-item" id="navNavigator" onclick="switchPage('navigator')">
+    <span class="nav-icon">🗺️</span>
+    <span class="nav-label">Navigate</span>
+    <span class="nav-pip"></span>
+  </button>
+  <button class="nav-item" id="navScanner" onclick="switchPage('scanner')">
+    <span class="nav-icon">📷</span>
+    <span class="nav-label">Pay</span>
+    <span class="nav-pip"></span>
+  </button>
+  <button class="nav-item" id="navDash" onclick="switchPage('dashboard')">
+    <span class="nav-icon">📊</span>
+    <span class="nav-label">Dashboard</span>
+    <span class="nav-pip"></span>
+  </button>
+  <button class="nav-item" id="navPredict" onclick="switchPage('predictor')">
+    <span class="nav-icon">🔋</span>
+    <span class="nav-label">Predict</span>
+    <span class="nav-pip"></span>
+  </button>
+  <button class="nav-item" id="navProfile" onclick="switchPage('profile')">
+    <span class="nav-avatar-ring" id="navAvatarRing">?</span>
+    <span class="nav-label">Me</span>
+    <span class="nav-pip"></span>
+  </button>
+</nav>
+
+<!-- Processing overlay for payment -->
+<div class="proc-overlay" id="procOverlay">
+  <div class="proc-ring"></div>
+  <div class="proc-title" id="procTitle">Processing Payment</div>
+  <div class="proc-steps" id="procStepsTxt">Connecting to UPI server…</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: HOME
+══════════════════════════════════════ -->
+<div class="page active" id="pageHome">
+  <div class="home-hero">
+    <div class="hero-logo">
+      <div class="hero-bolt">⚡</div>
+      <div>
+        <div class="hero-brand">Volt<span>Path</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:1px;">Coimbatore, Tamil Nadu</div>
+      </div>
+    </div>
+    <div class="hero-tag">AI-Powered EV Charging Platform</div>
+    <div class="hero-sub">Navigate · Pay securely · Monitor your station</div>
+    <div class="hero-chips">
+      <span class="hero-chip">🛡️ CyberShield AI</span>
+      <span class="hero-chip">🗺️ Live Map</span>
+      <span class="hero-chip">🔋 4 Stations</span>
+      <span class="hero-chip">⚡ Real-time</span>
+    </div>
+  </div>
+
+  <div class="home-modules">
+    <div class="section-title">Modules</div>
+    <div class="module-grid">
+      <div class="module-card nav-mod" onclick="switchPage('navigator')">
+        <span class="mod-badge badge-live">LIVE MAP</span>
+        <span class="mod-icon">🗺️</span>
+        <div class="mod-name">Charge Navigator</div>
+        <div class="mod-desc">Find stations, get AI route advice & navigate with live map</div>
+      </div>
+      <div class="module-card scan-mod" onclick="switchPage('scanner')">
+        <span class="mod-badge badge-ai">AI GUARD</span>
+        <span class="mod-icon">🛡️</span>
+        <div class="mod-name">Payment Scanner</div>
+        <div class="mod-desc">Scan QR codes with CyberShield fraud detection & UPI pay</div>
+      </div>
+      <div class="module-card dash-mod" onclick="switchPage('dashboard')">
+        <span class="mod-badge badge-live">OWNER</span>
+        <span class="mod-icon">📊</span>
+        <div class="mod-name">Station Dashboard</div>
+        <div class="mod-desc">Live slot status, fraud log, revenue charts & analytics</div>
+      </div>
+      <div class="module-card pred-mod" onclick="switchPage('predictor')">
+        <span class="mod-badge" style="background:rgba(255,214,10,0.1);color:var(--yellow);border:1px solid rgba(255,214,10,0.2);">AI LIVE</span>
+        <span class="mod-icon">🔋</span>
+        <div class="mod-name">Battery Predictor</div>
+        <div class="mod-desc">AI range prediction based on speed, terrain & load</div>
+      </div>
+    </div>
+
+    <div class="section-title">Live Stats</div>
+    <div class="home-stats">
+      <div class="stat-card"><div class="stat-val">4</div><div class="stat-lbl">Stations Nearby</div></div>
+      <div class="stat-card"><div class="stat-val" id="homeActiveSessions">47</div><div class="stat-lbl">Active Sessions</div></div>
+      <div class="stat-card"><div class="stat-val" id="homeFraudBlocked">7</div><div class="stat-lbl">Fraud Blocked</div></div>
+    </div>
+
+    <div class="home-alert">
+      <div class="ha-hdr"><span class="ha-icon">🚨</span><span class="ha-title">Active Alert — Slot 3 Flagged</span></div>
+      <div class="ha-body">Suspicious QR sticker detected on Slot 3 at GreenCharge Hub. Payment auto-blocked. ₹340 protected. Please inspect physically.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: NAVIGATOR
+══════════════════════════════════════ -->
+<div class="page" id="pageNavigator">
+  <!-- Onboarding -->
+  <div id="navOnboard">
+    <div class="ob-logo">
+      <div class="ob-bolt">⚡</div>
+      <div class="ob-brand">Volt<span>Path</span></div>
+    </div>
+    <p class="ob-sub">AI Charge Navigator · Coimbatore</p>
+    <div class="ob-card">
+      <h3>Select Your Bike</h3>
+      <div class="bike-search-wrap">
+        <span class="si">🔍</span>
+        <input type="text" id="bikeSearchInput" placeholder="Type your bike (Ola S1, Ather 450X…)" oninput="filterBikes(this.value)" onfocus="showDD()" onblur="setTimeout(hideDD,200)"/>
+        <div id="bikeDropdown"></div>
+      </div>
+      <div class="selected-bike" id="selectedBikeBox">
+        <div class="sb-icon" id="sbIcon"></div>
+        <div><div class="sb-name" id="sbName"></div><div class="sb-spec" id="sbSpec"></div></div>
+        <span class="sb-change" onclick="changeBike()">Change</span>
+      </div>
+      <div class="batt-row">
+        <label>Battery</label>
+        <input type="range" min="5" max="100" value="32" id="battSlider" oninput="syncBatt(this.value)"/>
+        <span class="batt-val" id="battDisplay">32%</span>
+      </div>
+    </div>
+    <div class="ob-card">
+      <h3>Your Location</h3>
+      <div class="location-input">
+        <span style="font-size:15px">📍</span>
+        <input type="text" id="obLocation" value="RS Puram, Coimbatore"/>
+      </div>
+      <p style="font-size:11px;color:var(--text3);margin-top:7px;">🗺️ Real Coimbatore map via OpenStreetMap</p>
+    </div>
+    <button class="ob-start" id="startNavBtn" onclick="launchNav()" disabled>Find Charging Stations →</button>
+  </div>
+
+  <!-- App -->
+  <div id="navApp">
+    <div class="nav-hdr">
+      <div class="nav-hdr-logo">
+        <div class="nav-hdr-bolt">⚡</div>
+        <div class="nav-hdr-brand">Volt<span>Path</span></div>
+      </div>
+      <div class="bike-pill" onclick="resetNav()">
+        <span id="hBikeIcon"></span>
+        <span id="hBikeName" style="font-weight:500"></span>
+        <span id="hBikeBatt" style="font-family:'JetBrains Mono',monospace;color:#23c47a;font-size:10px;margin-left:3px"></span>
+      </div>
+      <div class="hdr-spacer"></div>
+      <div class="hdr-stats">
+        <div class="hdr-stat green"><div class="hs-val" id="statBatt">32%</div><div class="hs-lbl">Batt</div></div>
+        <div class="hdr-stat blue"><div class="hs-val" id="statRange">--km</div><div class="hs-lbl">Range</div></div>
+        <div class="hdr-stat amber"><div class="hs-val" id="statSpeed">0km/h</div><div class="hs-lbl">Speed</div></div>
+      </div>
+      <div class="ai-pill" onclick="refreshAI()">
+        <span class="ai-dot" id="aiDot"></span>
+        <span id="aiStatusTxt">AI</span>
+      </div>
+    </div>
+    <div class="nav-main">
+      <div class="nav-sidebar">
+        <div class="sb-search">
+          <div class="location-input">
+            <span style="font-size:14px">📍</span>
+            <input type="text" id="mainLocation" value="RS Puram, Coimbatore" style="font-size:12px"/>
+            <button class="go-btn" onclick="refreshSearch()">Go</button>
+          </div>
+        </div>
+        <div class="cost-panel">
+          <div class="cost-panel-title">Cost · <span id="cpBikeName" style="color:#23c47a">--</span></div>
+          <div class="cost-grid">
+            <div class="cost-cell"><div class="cc-val" id="cpPerUnit">--</div><div class="cc-lbl">₹/unit</div></div>
+            <div class="cost-cell"><div class="cc-val" id="cpFull">--</div><div class="cc-lbl">Full</div></div>
+            <div class="cost-cell"><div class="cc-val" id="cpTime">--</div><div class="cc-lbl">Time</div></div>
+          </div>
+          <div class="cost-detail">
+            <div class="cd-row"><span class="cdr-label">Capacity</span><span class="cdr-val" id="cdCapacity">--</span></div>
+            <div class="cd-row"><span class="cdr-label">Units needed</span><span class="cdr-val amber" id="cdUnits">--</span></div>
+            <div class="cd-row"><span class="cdr-label">Full charge</span><span class="cdr-val green" id="cdCostFull">--</span></div>
+            <div class="cd-row"><span class="cdr-label">80% charge</span><span class="cdr-val green" id="cdCost80">--</span></div>
+          </div>
+        </div>
+        <div class="ai-rec">
+          <div class="ai-rec-hdr">🤖 AI Rec<span class="ai-live-badge" onclick="refreshAI()"><span class="ai-live-dot"></span>Refresh</span></div>
+          <div class="ai-rec-msg" id="aiMsg">Select a station…</div>
+        </div>
+        <div class="station-list">
+          <div class="st-header"><span>Stations</span><span style="color:#23c47a" id="stCount">(4)</span></div>
+          <div id="stationCards"></div>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <div id="navMap"></div>
+        <div class="direction-panel" id="dirPanel">
+          <div class="dp-header">
+            <div class="dp-arrow-box" id="dpArrow">⬆</div>
+            <div>
+              <div class="dp-main-text" id="dpMain">Calculating…</div>
+              <div class="dp-dist-text" id="dpDist"></div>
+            </div>
+          </div>
+          <div class="dp-next"><span class="dp-next-label">Then:</span><span class="dp-next-road" id="dpNext">—</span></div>
+          <div class="dp-steps" id="dpStepList"></div>
+          <div class="dp-eta-bar">
+            <div class="dp-eta-item"><div class="dp-eta-val" id="dpEtaTime">—</div><div class="dp-eta-lbl">ETA</div></div>
+            <div class="dp-eta-item"><div class="dp-eta-val" id="dpEtaDist">—</div><div class="dp-eta-lbl">Dist</div></div>
+            <div class="dp-eta-item"><div class="dp-eta-val" id="dpEtaArr">—</div><div class="dp-eta-lbl">Arrive</div></div>
+            <button style="background:rgba(255,255,255,0.2);border:none;border-radius:6px;color:white;padding:5px 9px;font-size:11px;cursor:pointer;font-weight:600;" onclick="stopNav()">✕</button>
+          </div>
+        </div>
+        <div class="arrived" id="arrivedMsg">
+          <span style="font-size:18px">🎉</span>
+          <div><div id="arrivedTitle" style="font-weight:700">Arrived!</div><div style="font-size:10px;color:#555;margin-top:1px">Scan QR to start charging</div></div>
+        </div>
+        <div class="nav-progress"><div class="nav-progress-fill" id="navFill"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: SCANNER
+══════════════════════════════════════ -->
+<div class="page" id="pageScanner" style="overflow-y:auto;">
+  <div class="scan-page-inner">
+    <div class="scan-header">
+      <div class="scan-logo">Volt<span>Path</span></div>
+      <div style="font-size:11px;color:var(--text2)">Payment Scanner</div>
+      <div class="shield-badge"><span class="sdot"></span>CyberShield</div>
+    </div>
+
+    <!-- Screen: Scanner -->
+    <div class="scan-screen active" id="scScanner">
+      <div class="scan-card">
+        <div class="notice" id="localNotice">⚠️ <strong>Local file?</strong> Camera blocked. Use <strong>Upload</strong> tab or Demo buttons.</div>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="tabCam" onclick="switchScanTab('cam')">📷 Camera</button>
+          <button class="mode-tab" id="tabUpload" onclick="switchScanTab('upload')">🖼️ Upload</button>
+        </div>
+        <div id="camPane">
+          <div class="camera-wrap">
+            <video id="scanVideo" playsinline autoplay muted></video>
+            <canvas id="scanCanvas"></canvas>
+            <div class="scan-overlay-ui"><div class="scan-box"><div class="cbr"></div><div class="cbl"></div><div class="scan-line"></div></div></div>
+            <div class="status-pill">🛡️ <span id="scanStatusTxt">Tap Start Camera</span></div>
+            <button class="cam-start-btn" id="camStartBtn">
+              <span class="icon">📷</span><span class="lbl">Start Camera</span>
+              <span class="sub">Tap to start — allow camera when browser asks.</span>
+            </button>
+          </div>
+          <div class="scan-controls">
+            <button class="sbtn sbtn-secondary" onclick="stopScanCamera()">✕ Stop</button>
+            <button class="sbtn sbtn-primary" onclick="startScanCamera()">📷 Start Camera</button>
+          </div>
+        </div>
+        <div id="uploadPane" style="display:none;">
+          <div class="upload-zone">
+            <input type="file" id="scanFileInput" accept="image/*" capture="environment" onchange="handleScanFile(event)">
+            <div style="font-size:36px;margin-bottom:7px">📸</div>
+            <div style="font-size:14px;font-weight:700;margin-bottom:3px">Take Photo or Upload QR</div>
+            <div style="font-size:11px;color:var(--text3)">Phone: opens camera · Laptop: pick file</div>
+          </div>
+          <div id="scanPreviewWrap"><img id="scanPreviewImg" alt="QR"><canvas id="scanPreviewCanvas"></canvas></div>
+        </div>
+        <div class="demo-section">
+          <div class="demo-label">▸ DEMO — TAP TO SEE FULL FLOW</div>
+          <div class="demo-grid">
+            <button class="demo-btn safe-demo" onclick="runScanDemo('safe')"><span class="dico">✅</span><span>Safe Station QR<span class="dtxt">Peelamedu · ₹45</span></span></button>
+            <button class="demo-btn safe-demo" onclick="runScanDemo('upi')"><span class="dico">📱</span><span>Real UPI QR<span class="dtxt">voltpath@ybl · ₹72</span></span></button>
+            <button class="demo-btn fake-demo" onclick="runScanDemo('phish')"><span class="dico">🚨</span><span>Phishing QR<span class="dtxt">Fake redirect URL</span></span></button>
+            <button class="demo-btn fake-demo" onclick="runScanDemo('clone')"><span class="dico">⚠️</span><span>Cloned QR<span class="dtxt">Suspicious domain</span></span></button>
+          </div>
+        </div>
+        <div class="ai-block"><span class="ai-lbl">AI ▸</span><span id="scanAiText">CyberShield ready. Scan, upload, or tap a demo.</span></div>
+      </div>
+    </div>
+
+    <!-- Screen: Result -->
+    <div class="scan-screen" id="scResult">
+      <div class="scan-card">
+        <div class="threat-banner" id="threatBanner"><span class="threat-icon" id="tIcon">🛡️</span><div><div class="threat-title" id="tTitle">Analyzing…</div><div class="threat-desc" id="tDesc"></div></div></div>
+        <div class="qr-raw" id="qrRaw"></div>
+        <div class="scan-details">
+          <div><div class="d-lbl">Risk Score</div><div class="d-val" id="dRisk">—</div></div>
+          <div><div class="d-lbl">Pattern</div><div class="d-val" id="dPat">—</div></div>
+          <div><div class="d-lbl">Protocol</div><div class="d-val" id="dProt">—</div></div>
+          <div><div class="d-lbl">Time</div><div class="d-val" id="dTime">—</div></div>
+        </div>
+        <div class="ai-full"><div class="ai-full-lbl">🤖 AI CYBERSHIELD ANALYSIS</div><div id="scanAiFull"><span class="spinner"></span></div></div>
+        <div class="result-actions">
+          <button class="sbtn sbtn-secondary" onclick="scanRescan()">🔄 Again</button>
+          <button class="sbtn sbtn-primary" id="proceedBtn" style="display:none" onclick="goToPayment()">💳 Pay</button>
+          <button class="sbtn sbtn-danger" id="blockBtn" style="display:none" onclick="blockQR()">🚨 Block</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen: Payment -->
+    <div class="scan-screen" id="scPayment">
+      <div class="pay-card">
+        <div class="pay-header">
+          <div class="pay-currency">₹</div>
+          <div class="pay-amount" id="payAmt">45</div>
+          <div class="pay-station" id="payStn">VoltPath Charging Station</div>
+          <div class="verified-badge">✓ Verified by CyberShield</div>
+        </div>
+        <div class="pay-steps">
+          <div class="pstep active" id="pstep1">1</div><div class="pstep-line" id="pline1"></div>
+          <div class="pstep" id="pstep2">2</div><div class="pstep-line" id="pline2"></div>
+          <div class="pstep" id="pstep3">3</div>
+        </div>
+        <div class="pay-section">
+          <div class="pay-section-lbl">Payment Method</div>
+          <div class="method-grid">
+            <button class="mth-btn sel" onclick="selPayMethod(this)"><span class="mth-icon">📱</span>UPI</button>
+            <button class="mth-btn" onclick="selPayMethod(this)"><span class="mth-icon">💳</span>Card</button>
+            <button class="mth-btn" onclick="selPayMethod(this)"><span class="mth-icon">👛</span>Wallet</button>
+          </div>
+        </div>
+        <div class="pay-section">
+          <div class="pay-section-lbl" id="upiFieldLabel">UPI ID</div>
+          <input class="upi-input" id="upiId" type="text" value="user@okaxis">
+        </div>
+        <div class="pay-section" style="border-bottom:none;">
+          <div class="pay-section-lbl">UPI PIN</div>
+          <div class="pin-dots" id="pinDots"><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div></div>
+          <div class="pin-grid">
+            <button class="pin-key" onclick="pp(1)">1</button><button class="pin-key" onclick="pp(2)">2</button><button class="pin-key" onclick="pp(3)">3</button>
+            <button class="pin-key" onclick="pp(4)">4</button><button class="pin-key" onclick="pp(5)">5</button><button class="pin-key" onclick="pp(6)">6</button>
+            <button class="pin-key" onclick="pp(7)">7</button><button class="pin-key" onclick="pp(8)">8</button><button class="pin-key" onclick="pp(9)">9</button>
+            <button class="pin-key del" onclick="pp('C')">Clr</button><button class="pin-key" onclick="pp(0)">0</button><button class="pin-key del" onclick="pp('D')">⌫</button>
+          </div>
+        </div>
+        <div class="pay-actions">
+          <button class="sbtn sbtn-secondary" onclick="showScanScreen('scResult')">← Back</button>
+          <button class="sbtn sbtn-primary" id="payBtn" onclick="doPay()" disabled>Pay ₹<span id="payBtnAmt">45</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen: Success -->
+    <div class="scan-screen" id="scSuccess">
+      <div class="success-card">
+        <div class="success-ring">✓</div>
+        <div class="suc-title">Payment Successful!</div>
+        <div class="suc-sub">Charging session started. Plug in your vehicle.</div>
+        <div class="suc-receipt">
+          <div class="rcpt-row"><span class="rcpt-lbl">Amount</span><span class="rcpt-val green" id="rcptAmt">₹45</span></div>
+          <div class="rcpt-row"><span class="rcpt-lbl">Station</span><span class="rcpt-val" id="rcptStn">—</span></div>
+          <div class="rcpt-row"><span class="rcpt-lbl">UPI ID</span><span class="rcpt-val" id="rcptUpi">—</span></div>
+          <div class="rcpt-row"><span class="rcpt-lbl">TX ID</span><span class="rcpt-val" id="rcptTx">—</span></div>
+          <div class="rcpt-row"><span class="rcpt-lbl">Time</span><span class="rcpt-val" id="rcptTime">—</span></div>
+          <div class="rcpt-row"><span class="rcpt-lbl">Status</span><span class="rcpt-val green">✓ VERIFIED SAFE</span></div>
+        </div>
+        <button class="sbtn sbtn-primary" onclick="scanRescan()" style="width:100%">🔄 Scan Another</button>
+      </div>
+    </div>
+
+  </div><!-- /scan-page-inner -->
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: DASHBOARD
+══════════════════════════════════════ -->
+<div class="page" id="pageDash">
+  <div class="dash-inner">
+    <div class="dash-hdr">
+      <div class="dash-bolt">⚡</div>
+      <div><div class="dash-brand">Volt<span>Path</span> <span class="dash-badge">Owner Portal</span></div></div>
+      <div class="dash-right">
+        <span style="font-size:12px;color:var(--text2)">GreenCharge Hub</span>
+        <div class="dash-live"><div class="live-dot"></div><span id="liveTime"></span></div>
+      </div>
+    </div>
+    <div class="fraud-ticker">
+      <span style="font-size:16px;flex-shrink:0">🛡️</span>
+      <div style="flex:1;overflow:hidden"><div class="ft-text" id="tickerText">AI CyberShield ACTIVE — 3 fraud attempts blocked today near your station · Last attempt: 14 min ago · Type: QR sticker spoofing · ₹2,400 protected</div></div>
+      <div class="ft-count" id="fraudCount">7 blocked today</div>
+    </div>
+    <div class="alert-card">
+      <div class="alc-hdr"><div class="alc-icon">🚨</div><div><div class="alc-title">AI Fraud Alert — Slot 3 Flagged</div><div class="alc-sub">Suspicious QR sticker detected at 2:14 PM. Payment blocked automatically.</div></div></div>
+      <div class="alc-stats">
+        <div class="alcs-item"><div class="alcs-val">7</div><div class="alcs-lbl">Blocked today</div></div>
+        <div class="alcs-item"><div class="alcs-val">₹18.4k</div><div class="alcs-lbl">Fraud saved</div></div>
+        <div class="alcs-item"><div class="alcs-val">99.1%</div><div class="alcs-lbl">Detection</div></div>
+      </div>
+    </div>
+    <div class="metrics">
+      <div class="metric-card"><div class="mc-icon">💰</div><div class="mc-val green">₹4,280</div><div class="mc-label">Revenue today</div><div class="mc-delta up">↑ 12% vs yesterday</div></div>
+      <div class="metric-card"><div class="mc-icon">⚡</div><div class="mc-val blue" id="dashSessions">47</div><div class="mc-label">Sessions</div><div class="mc-delta up">↑ 5 today</div></div>
+      <div class="metric-card"><div class="mc-icon">🔋</div><div class="mc-val amber">356 kWh</div><div class="mc-label">Units dispensed</div><div class="mc-delta up">↑ 8% week</div></div>
+      <div class="metric-card"><div class="mc-icon">🛡️</div><div class="mc-val red" id="dashFraud">7</div><div class="mc-label">Fraud blocked</div><div class="mc-delta down">↑ 3 today</div></div>
+    </div>
+    <div class="two-col">
+      <div class="dcard">
+        <div class="dcard-title">Live Slot Status <span class="dbadge" style="background:rgba(0,255,136,0.1);color:var(--green)">8 total</span></div>
+        <div class="slot-legend">
+          <div class="sl-item"><div class="sl-dot" style="background:rgba(0,255,136,0.4)"></div>Free</div>
+          <div class="sl-item"><div class="sl-dot" style="background:rgba(255,214,10,0.5)"></div>Charging</div>
+          <div class="sl-item"><div class="sl-dot" style="background:rgba(255,59,92,0.4)"></div>Fault</div>
+          <div class="sl-item"><div class="sl-dot" style="background:var(--surface3)"></div>Offline</div>
+        </div>
+        <div class="slot-grid" id="slotGrid"></div>
+      </div>
+      <div class="dcard">
+        <div class="dcard-title">AI Fraud Log <span class="dbadge" style="background:rgba(255,59,92,0.1);color:var(--red)">Live</span></div>
+        <div class="fraud-list" id="fraudList"></div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="dcard"><div class="dcard-title">Revenue — Last 7 Days</div><div class="chart-wrap"><canvas id="revenueChart"></canvas></div></div>
+      <div class="dcard"><div class="dcard-title">Sessions by Hour</div><div class="chart-wrap"><canvas id="hourChart"></canvas></div></div>
+    </div>
+    <div class="two-col">
+      <div class="dcard"><div class="dcard-title">Top Customers</div><div class="user-list" id="userList"></div></div>
+      <div class="dcard"><div class="dcard-title">Live Activity <span class="dbadge" style="background:rgba(0,255,136,0.1);color:var(--green)" id="actCount">Live</span></div><div class="activity-list" id="activityFeed"></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ══════════════════════════════════════════════════
+// PAGE SWITCHING
+// ══════════════════════════════════════════════════
+const PAGES = { home:'pageHome', navigator:'pageNavigator', scanner:'pageScanner', dashboard:'pageDash', predictor:'pagePredictor', profile:'pageProfile' };
+const NAVS  = { home:'navHome', navigator:'navNavigator', scanner:'navScanner', dashboard:'navDash', predictor:'navPredict', profile:'navProfile' };
+let currentPage = 'home';
+let mapInitialized = false;
+let dashInitialized = false;
+let predInitialized = false;
+let currentUser = null;
+
+function switchPage(page) {
+  document.getElementById(PAGES[currentPage]).classList.remove('active');
+  document.getElementById(NAVS[currentPage]).classList.remove('active');
+  currentPage = page;
+  document.getElementById(PAGES[page]).classList.add('active');
+  document.getElementById(NAVS[page]).classList.add('active');
+  if (page === 'dashboard' && !dashInitialized) { initDashboard(); dashInitialized = true; }
+  if (page === 'predictor' && !predInitialized) { predInitialized=true; predUpdate(); }
+  if (page === 'profile') { loadProfile(); }
+  if (page === 'scanner') {
+    // Always try camera first — fallback happens inside startScanCamera if it fails
+    document.getElementById('localNotice').classList.remove('show');
+    // Auto-launch camera when user taps Scanner nav
+    setTimeout(()=>{if(!camStream) startScanCamera();}, 400);
+  }
+  // Invalidate map size when switching to navigator
+  if (page === 'navigator' && leafletMap) {
+    setTimeout(() => leafletMap.invalidateSize(), 100);
+  }
+}
+
+// ══════════════════════════════════════════════════
+// NAVIGATOR
+// ══════════════════════════════════════════════════
+const BIKES=[
+  {id:'ola_s1_pro',name:'Ola S1 Pro',brand:'Ola Electric',icon:'🛵',battery:3.97,range:181,chargeRate:750,ratePerUnit:8},
+  {id:'ola_s1_air',name:'Ola S1 Air',brand:'Ola Electric',icon:'🛵',battery:2.5,range:101,chargeRate:500,ratePerUnit:8},
+  {id:'ather_450x',name:'Ather 450X',brand:'Ather Energy',icon:'🏍',battery:3.7,range:146,chargeRate:750,ratePerUnit:9},
+  {id:'ather_450s',name:'Ather 450S',brand:'Ather Energy',icon:'🏍',battery:3.7,range:108,chargeRate:750,ratePerUnit:9},
+  {id:'tvs_iqube',name:'TVS iQube S',brand:'TVS Motor',icon:'🛵',battery:5.1,range:145,chargeRate:950,ratePerUnit:7},
+  {id:'bajaj_chetak',name:'Bajaj Chetak',brand:'Bajaj Auto',icon:'🛵',battery:3.0,range:113,chargeRate:500,ratePerUnit:7},
+  {id:'hero_optima',name:'Hero Optima',brand:'Hero Electric',icon:'🛵',battery:1.67,range:82,chargeRate:240,ratePerUnit:6},
+  {id:'vida_v1_pro',name:'Hero Vida V1 Pro',brand:'Hero MotoCorp',icon:'🏍',battery:3.94,range:165,chargeRate:950,ratePerUnit:8},
+  {id:'revolt_rv400',name:'Revolt RV400',brand:'Revolt Motors',icon:'🏍',battery:3.24,range:150,chargeRate:950,ratePerUnit:9},
+  {id:'ampere_magnus',name:'Ampere Magnus',brand:'Ampere Vehicles',icon:'🛵',battery:1.92,range:121,chargeRate:240,ratePerUnit:6},
+];
+const STATIONS=[
+  {id:0,name:'GreenCharge Hub',addr:'Race Course Rd, RS Puram',lat:11.0048,lng:76.9677,status:'avail',watt:750,connectors:5,occupied:1,dist:'1.2 km',etaMin:8},
+  {id:1,name:'SpeedFill Station',addr:'Avinashi Rd, Peelamedu',lat:11.0280,lng:77.0215,status:'fast',watt:1500,connectors:6,occupied:2,dist:'2.4 km',etaMin:16},
+  {id:2,name:'City Charge Point',addr:'Sathy Rd, Ganapathy',lat:11.0452,lng:77.0001,status:'busy',watt:500,connectors:3,occupied:3,dist:'3.1 km',etaMin:21},
+  {id:3,name:'PowerHub Express',addr:'Mettupalayam Rd, Ondipudur',lat:11.0530,lng:76.9624,status:'avail',watt:950,connectors:8,occupied:0,dist:'1.8 km',etaMin:12},
+];
+const USER_LAT=11.0048, USER_LNG=76.9590;
+let selectedBike=null, currentBatt=32, selectedStation=0;
+let navigating=false, navInterval=null, navAnimIdx=0, navAnimCoords=[];
+let tripDist=0, leafletMap=null, userMarker=null, stationMarkers=[], routePolyline=null;
+let aiAbortCtrl=null, navStepIdx=0;
+
+function syncBatt(v){currentBatt=parseInt(v);document.getElementById('battDisplay').textContent=v+'%';}
+function filterBikes(q){const list=q.length<1?BIKES:BIKES.filter(b=>b.name.toLowerCase().includes(q.toLowerCase())||b.brand.toLowerCase().includes(q.toLowerCase()));renderDD(list);document.getElementById('bikeDropdown').style.display=list.length?'block':'none';}
+function renderDD(list){document.getElementById('bikeDropdown').innerHTML=list.map(b=>`<div class="bike-opt" onmousedown="selectBike('${b.id}')"><div class="bo-icon">${b.icon}</div><div><div class="bo-name">${b.name}</div><div class="bo-spec">${b.brand} · ${b.battery}kWh · ${b.range}km</div></div></div>`).join('');}
+function showDD(){renderDD(BIKES);document.getElementById('bikeDropdown').style.display='block';}
+function hideDD(){document.getElementById('bikeDropdown').style.display='none';}
+function selectBike(id){
+  selectedBike=BIKES.find(b=>b.id===id);
+  document.getElementById('bikeSearchInput').value=selectedBike.name;
+  document.getElementById('selectedBikeBox').style.display='flex';
+  document.getElementById('sbIcon').textContent=selectedBike.icon;
+  document.getElementById('sbName').textContent=selectedBike.name;
+  document.getElementById('sbSpec').textContent=`${selectedBike.brand} · ${selectedBike.battery}kWh · ${selectedBike.range}km`;
+  document.getElementById('startNavBtn').disabled=false;
+  hideDD();
+}
+function changeBike(){selectedBike=null;document.getElementById('selectedBikeBox').style.display='none';document.getElementById('bikeSearchInput').value='';document.getElementById('startNavBtn').disabled=true;}
+function launchNav(){
+  if(!selectedBike)return;
+  currentBatt=parseInt(document.getElementById('battSlider').value);
+  document.getElementById('navOnboard').style.display='none';
+  document.getElementById('navApp').style.display='flex';
+  document.getElementById('navApp').style.flexDirection='column';
+  document.getElementById('navApp').style.height='100%';
+  initNavApp();
+}
+function resetNav(){stopNav();document.getElementById('navApp').style.display='none';document.getElementById('navOnboard').style.display='flex';}
+function initNavApp(){
+  document.getElementById('hBikeIcon').textContent=selectedBike.icon;
+  document.getElementById('hBikeName').textContent=selectedBike.name;
+  updateStats();renderStations();
+  if(!mapInitialized){
+    mapInitialized=true;
+    leafletMap=L.map('navMap',{center:[USER_LAT,USER_LNG],zoom:14});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(leafletMap);
+    const uIcon=L.divIcon({className:'',html:`<div style="width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid white;box-shadow:0 0 0 5px rgba(26,115,232,0.25)"></div>`,iconSize:[18,18],iconAnchor:[9,9]});
+    userMarker=L.marker([USER_LAT,USER_LNG],{icon:uIcon,zIndexOffset:1000}).addTo(leafletMap);
+    stationMarkers=STATIONS.map((s,i)=>{
+      const col=s.status==='avail'?'#23c47a':s.status==='fast'?'#2196f3':'#e8850a';
+      const icon=L.divIcon({className:'',html:`<div style="position:relative;width:32px;height:42px;cursor:pointer"><div style="width:32px;height:32px;background:${col};border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div><div style="position:absolute;top:3px;left:3px;width:26px;height:26px;background:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px">⚡</div></div>`,iconSize:[32,42],iconAnchor:[16,42],popupAnchor:[0,-44]});
+      const m=L.marker([s.lat,s.lng],{icon}).addTo(leafletMap);
+      const slots=s.connectors-s.occupied;
+      m.bindPopup(`<div class="st-popup-name">${s.name}</div><div class="st-popup-row">📍 ${s.addr}</div><div class="st-popup-row">⚡ ${s.watt}W · 🔌 ${slots}/${s.connectors} free</div><div class="st-popup-row">⏱ ~${s.etaMin}min · 📏 ${s.dist}</div><button class="st-popup-btn" onclick="selectStation(${i});leafletMap.closePopup()">Select & Route</button>`);
+      m.on('click',()=>selectStation(i));
+      return m;
+    });
+  }
+  selectStation(0);
+  setInterval(drainBattery,800);
+}
+function updateStats(){
+  const r=Math.round((currentBatt/100)*selectedBike.range);
+  document.getElementById('statBatt').textContent=Math.round(currentBatt)+'%';
+  document.getElementById('statRange').textContent=r+'km';
+  document.getElementById('hBikeBatt').textContent=Math.round(currentBatt)+'%';
+}
+function updateCostPanel(st){
+  const b=selectedBike;
+  const rate=st.watt>=b.chargeRate?b.ratePerUnit:b.ratePerUnit-1;
+  const neededKwh=((100-currentBatt)/100)*b.battery;
+  const costFull=Math.round(neededKwh*rate);
+  const cost80=Math.round(((80-Math.min(80,currentBatt))/100)*b.battery*rate);
+  const hrs=Math.round((neededKwh/(Math.min(st.watt,b.chargeRate)/1000))*10)/10;
+  document.getElementById('cpBikeName').textContent=b.name;
+  document.getElementById('cpPerUnit').textContent='₹'+rate;
+  document.getElementById('cpFull').textContent='₹'+Math.round(b.battery*rate);
+  document.getElementById('cpTime').textContent=hrs+'h';
+  document.getElementById('cdCapacity').textContent=b.battery+' kWh';
+  document.getElementById('cdUnits').textContent=neededKwh.toFixed(2)+' kWh';
+  document.getElementById('cdCostFull').textContent='₹'+costFull;
+  document.getElementById('cdCost80').textContent='₹'+Math.max(0,cost80);
+}
+function renderStations(){
+  document.getElementById('stationCards').innerHTML=STATIONS.map((s,i)=>{
+    const b=selectedBike;
+    const rate=s.watt>=b.chargeRate?b.ratePerUnit:b.ratePerUnit-1;
+    const neededKwh=((100-currentBatt)/100)*b.battery;
+    const cost=Math.round(neededKwh*rate);
+    const hrs=Math.round((neededKwh/(Math.min(s.watt,b.chargeRate)/1000))*10)/10;
+    const slots=s.connectors-s.occupied;
+    const bc=s.status==='avail'?'badge-avail':s.status==='fast'?'badge-fast':'badge-busy';
+    const bt=s.status==='avail'?'Available':s.status==='fast'?'Fast Charge':'Busy';
+    return `<div class="st-card ${i===0?'active':''}" id="stcard${i}" onclick="selectStation(${i})">
+      <div class="st-top"><div><div class="st-name">${s.name}</div><div class="st-addr">${s.addr}</div></div><span class="badge ${bc}">${bt}</span></div>
+      <div class="st-meta"><div class="st-meta-chip">📍 ${s.dist}</div><div class="st-meta-chip">⏱ ${s.etaMin}m</div><div class="st-meta-chip">⚡ ${s.watt}W</div><div class="st-meta-chip">🔌 ${slots}/${s.connectors}</div></div>
+      <div class="st-cost-strip"><div class="scs-item"><div class="scs-val">₹${rate}/u</div><div class="scs-lbl">Rate</div></div><div class="scs-item"><div class="scs-val">₹${cost}</div><div class="scs-lbl">Cost</div></div><div class="scs-item"><div class="scs-val">${hrs}h</div><div class="scs-lbl">Time</div></div></div>
+      <button class="nav-btn" id="navbtn${i}" onclick="startNavRoute(event,${i})">Navigate →</button>
+    </div>`;
+  }).join('');
+}
+function selectStation(i){
+  selectedStation=i;
+  document.querySelectorAll('.st-card').forEach((c,j)=>c.className='st-card'+(j===i?' active':''));
+  updateCostPanel(STATIONS[i]);
+  if(leafletMap){drawPreviewRoute(i);leafletMap.fitBounds([[USER_LAT,USER_LNG],[STATIONS[i].lat,STATIONS[i].lng]],{padding:[60,60],animate:true});}
+  getAIRecommendation(i);
+}
+function refreshSearch(){renderStations();selectStation(selectedStation);}
+function drawPreviewRoute(stIdx){
+  if(routePolyline)leafletMap.removeLayer(routePolyline);
+  const st=STATIONS[stIdx];
+  routePolyline=L.polyline([[USER_LAT,USER_LNG],[st.lat,st.lng]],{color:'#1a73e8',weight:5,opacity:0.75,dashArray:'10,8',lineCap:'round'}).addTo(leafletMap);
+}
+function startNavRoute(e,i){
+  e.stopPropagation();selectStation(i);
+  if(navigating){stopNav();return;}
+  navigating=true;navAnimIdx=0;tripDist=0;navStepIdx=0;
+  const st=STATIONS[i];const steps=40;navAnimCoords=[];
+  for(let t=0;t<=steps;t++)navAnimCoords.push([USER_LAT+(st.lat-USER_LAT)*(t/steps),USER_LNG+(st.lng-USER_LNG)*(t/steps)]);
+  if(routePolyline)leafletMap.removeLayer(routePolyline);
+  routePolyline=L.polyline(navAnimCoords,{color:'#1a73e8',weight:6,opacity:0.9,lineCap:'round'}).addTo(leafletMap);
+  buildDirPanel(i);
+  document.getElementById('dirPanel').classList.add('show');
+  document.getElementById('navbtn'+i).textContent='■ Stop';
+  document.getElementById('navbtn'+i).classList.add('active-nav');
+  const now=new Date();now.setMinutes(now.getMinutes()+st.etaMin);
+  document.getElementById('dpEtaArr').textContent=now.getHours()+':'+(now.getMinutes()<10?'0':'')+now.getMinutes();
+  speak('Starting navigation to '+st.name);
+  if(navInterval)clearInterval(navInterval);
+  if(gpsWatchId){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;}
+
+  function onNavTick(lat,lng,speedKmh){
+    userMarker.setLatLng([lat,lng]);
+    leafletMap.panTo([lat,lng],{animate:true,duration:0.4});
+    const dLat=st.lat-lat, dLng=st.lng-lng;
+    const distLeft=Math.sqrt(dLat*dLat+dLng*dLng)*111;
+    tripDist=Math.max(0,parseFloat(st.dist)-distLeft);
+    const pct=Math.min(tripDist/parseFloat(st.dist),1);
+    document.getElementById('statSpeed').textContent=Math.round(speedKmh||18)+'km/h';
+    document.getElementById('navFill').style.width=(pct*100).toFixed(1)+'%';
+    document.getElementById('dpEtaDist').textContent=Math.max(0,distLeft).toFixed(2)+' km';
+    document.getElementById('dpEtaTime').textContent=Math.max(0,Math.round(st.etaMin*(1-pct)))+' min';
+    const newStep=Math.min(Math.floor(pct*4),3);
+    if(newStep!==navStepIdx){navStepIdx=newStep;updateDirStep(i,newStep);}
+    if(distLeft<0.05){
+      if(gpsWatchId){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;}
+      if(navInterval){clearInterval(navInterval);navInterval=null;}
+      navigating=false;
+      userMarker.setLatLng([st.lat,st.lng]);
+      document.getElementById('dirPanel').classList.remove('show');
+      document.getElementById('arrivedTitle').textContent='Arrived at '+STATIONS[i].name+'!';
+      const arr=document.getElementById('arrivedMsg');arr.classList.add('show');
+      speak('You have arrived at '+STATIONS[i].name);
+      document.getElementById('statSpeed').textContent='0km/h';resetNavBtns();
+      setTimeout(()=>arr.classList.remove('show'),6000);
+    }
+  }
+
+  function startSimNav(){
+    if(navInterval)return;
+    navAnimIdx=0;
+    navInterval=setInterval(()=>{
+      navAnimIdx++;
+      if(navAnimIdx>=navAnimCoords.length){clearInterval(navInterval);navInterval=null;return;}
+      const pos=navAnimCoords[navAnimIdx];
+      onNavTick(pos[0],pos[1],18);
+    },350);
+  }
+
+  if(navigator.geolocation){
+    document.getElementById('statSpeed').textContent='GPS…';
+    gpsWatchId=navigator.geolocation.watchPosition(
+      function(pos){
+        const lat=pos.coords.latitude, lng=pos.coords.longitude;
+        const spd=pos.coords.speed?pos.coords.speed*3.6:18;
+        if(navInterval){clearInterval(navInterval);navInterval=null;}
+        onNavTick(lat,lng,spd);
+      },
+      function(){if(navigating&&!navInterval)startSimNav();},
+      {enableHighAccuracy:true,maximumAge:2000,timeout:5000}
+    );
+    setTimeout(function(){if(navigating&&!navInterval)startSimNav();},4000);
+  } else {
+    startSimNav();
+  }
+}
+function buildDirPanel(si){
+  const st=STATIONS[si];
+  const steps=[{arrow:'⬆',text:'Head to '+st.name,road:st.addr,dist:st.dist},{arrow:'↗',text:'Continue straight',road:'Follow blue route',dist:'—'},{arrow:'⬆',text:'Keep on main road',road:'Almost there',dist:'—'},{arrow:'📍',text:'Destination ahead',road:st.name,dist:'arrived'}];
+  document.getElementById('dpArrow').textContent=steps[0].arrow;
+  document.getElementById('dpMain').textContent=steps[0].text;
+  document.getElementById('dpDist').textContent=steps[0].road;
+  document.getElementById('dpNext').textContent=steps[1].text;
+  document.getElementById('dpEtaTime').textContent=st.etaMin+' min';
+  document.getElementById('dpEtaDist').textContent=st.dist;
+  document.getElementById('dpStepList').innerHTML=steps.map((s,i)=>`<div class="dp-step ${i===0?'active-step':''}" id="dpstep${i}"><div class="dp-step-icon">${s.arrow}</div><div class="dp-step-text"><b>${s.text}</b><br><span style="color:#666">${s.road}</span></div><div class="dp-step-dist">${s.dist}</div></div>`).join('');
+}
+function updateDirStep(si,idx){
+  const steps=[{arrow:'⬆',text:'Head to '+STATIONS[si].name,road:STATIONS[si].addr},{arrow:'↗',text:'Continue on route',road:'Follow blue line'},{arrow:'⬆',text:'Keep going',road:'Almost there'},{arrow:'📍',text:'Destination',road:STATIONS[si].name}];
+  const cur=steps[idx],nxt=steps[Math.min(idx+1,steps.length-1)];
+  document.getElementById('dpArrow').textContent=cur.arrow;
+  document.getElementById('dpMain').textContent=cur.text;
+  document.getElementById('dpNext').textContent=nxt.text+' · '+nxt.road;
+  steps.forEach((_,i)=>{const el=document.getElementById('dpstep'+i);if(el)el.className='dp-step'+(i===idx?' active-step':i<idx?' done-step':'');});
+}
+function stopNav(){
+  if(navInterval)clearInterval(navInterval);
+  if(gpsWatchId){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;}
+  navigating=false;
+  document.getElementById('dirPanel').classList.remove('show');
+  document.getElementById('navFill').style.width='0';
+  document.getElementById('statSpeed').textContent='0km/h';
+  if(userMarker)userMarker.setLatLng([USER_LAT,USER_LNG]);
+  resetNavBtns();
+}
+function resetNavBtns(){STATIONS.forEach((_,i)=>{const b=document.getElementById('navbtn'+i);if(b){b.textContent='Navigate →';b.classList.remove('active-nav');}});}
+function drainBattery(){if(navigating){currentBatt=Math.max(5,currentBatt-0.035);updateStats();}}
+async function getAIRecommendation(stIdx){
+  const st=STATIONS[stIdx],b=selectedBike;if(!b)return;
+  if(aiAbortCtrl)aiAbortCtrl.abort();aiAbortCtrl=new AbortController();
+  const dot=document.getElementById('aiDot'),msgEl=document.getElementById('aiMsg');
+  dot.classList.add('thinking');
+  msgEl.innerHTML='Analyzing<span class="ai-cursor"></span>';
+  const slots=st.connectors-st.occupied;
+  const range=Math.round((currentBatt/100)*b.range);
+  const neededKwh=((100-currentBatt)/100)*b.battery;
+  const cost=Math.round(neededKwh*(st.watt>=b.chargeRate?b.ratePerUnit:b.ratePerUnit-1));
+  const hrs=Math.round((neededKwh/(Math.min(st.watt,b.chargeRate)/1000))*10)/10;
+  const prompt=`VoltPath AI for Coimbatore e-bike riders. 2-sentence recommendation (max 40 words):\nBike: ${b.name} | Battery: ${Math.round(currentBatt)}% (${range}km left)\nStation: ${st.name} | ${st.watt}W, ${slots}/${st.connectors} free, ${st.status}\nCost: ₹${cost}, ${hrs}h, ${st.etaMin}min away\nMention bike name and ₹ cost. Be direct.`;
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:aiAbortCtrl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:120,messages:[{role:'user',content:prompt}]})});
+    const data=await res.json();const text=data.content?.[0]?.text||'';
+    msgEl.textContent='';let ci=0;
+    const si=setInterval(()=>{if(ci<text.length){msgEl.textContent+=text[ci++];}else clearInterval(si);},16);
+    dot.classList.remove('thinking');
+  }catch(err){
+    if(err.name==='AbortError')return;
+    msgEl.textContent=`${b.name} at ${Math.round(currentBatt)}% — ${st.name} has ${slots} slots free. Est. ₹${cost} to charge. ${st.status==='busy'?'Currently busy.':'Ready now.'}`;
+    dot.classList.remove('thinking');
+  }
+}
+function refreshAI(){getAIRecommendation(selectedStation);}
+function speak(txt){if('speechSynthesis' in window){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='en-IN';u.rate=0.92;window.speechSynthesis.speak(u);}}
+renderDD(BIKES);
+
+// ══════════════════════════════════════════════════
+// SCANNER
+// ══════════════════════════════════════════════════
+const SCAN_DEMOS={
+  safe:'voltpath://pay?station=Peelamedu-EVStation&slot=A2&rate=9&am=45&pn=VoltPath+Peelamedu',
+  upi:'upi://pay?pa=voltpath@ybl&pn=VoltPath+Station&am=72&cu=INR&tn=EV+Charging',
+  phish:'http://pay-verify-evstation.xyz/qr?ref=vp1234&redirect=wallet-hack',
+  clone:'https://voltpath-payments.free.nf/scan?token=abc123&am=99'
+};
+let camStream=null, camRafId=null, scanBusy=false;
+let scannedData=null, scanIsSafe=false, pinArr=[];
+
+window.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('camStartBtn').addEventListener('click', startScanCamera);
+});
+
+function showScanScreen(id){
+  document.querySelectorAll('.scan-screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function switchScanTab(tab){
+  document.getElementById('tabCam').classList.toggle('active',tab==='cam');
+  document.getElementById('tabUpload').classList.toggle('active',tab==='upload');
+  document.getElementById('camPane').style.display=tab==='cam'?'block':'none';
+  document.getElementById('uploadPane').style.display=tab==='upload'?'block':'none';
+  if(tab==='cam'&&!camStream){
+    // Auto-start camera when user switches to cam tab
+    setTimeout(startScanCamera,300);
+  }
+  if(tab!=='cam'&&camStream){stopScanCamera();}
+}
+async function startScanCamera(){
+  const statusEl=document.getElementById('scanStatusTxt');
+  const aiEl=document.getElementById('scanAiText');
+  const startBtn=document.getElementById('camStartBtn');
+  statusEl.textContent='Requesting camera…';
+  aiEl.textContent='Asking for camera permission…';
+  // Try progressively relaxed constraints
+  const constraintSets=[
+    {video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}},
+    {video:{facingMode:{ideal:'environment'}}},
+    {video:{facingMode:'environment'}},
+    {video:true}
+  ];
+  let stream=null,lastErr=null;
+  for(const cs of constraintSets){
+    try{stream=await navigator.mediaDevices.getUserMedia(cs);break;}
+    catch(e){lastErr=e;}
+  }
+  if(!stream){
+    let msg='';
+    if(lastErr&&lastErr.name==='NotAllowedError'){
+      msg='Camera permission denied. Please allow camera access in your browser settings, then try again.';
+    } else if(lastErr&&lastErr.name==='NotFoundError'){
+      msg='No camera found on this device. Use the Upload tab to scan a QR image.';
+    } else if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      msg='Camera API not supported. Open this file in Chrome or Firefox, or use the Upload tab.';
+    } else {
+      msg='Camera unavailable ('+(lastErr?lastErr.name:'unknown')+').  Try the Upload tab.';
+    }
+    statusEl.textContent='⚠️ Camera blocked';
+    aiEl.textContent=msg;
+    document.getElementById('localNotice').textContent='⚠️ '+msg;
+    document.getElementById('localNotice').classList.add('show');
+    switchScanTab('upload');
+    return;
+  }
+  camStream=stream;
+  const v=document.getElementById('scanVideo');
+  v.srcObject=camStream;
+  try{await v.play();}catch(e){}
+  startBtn.style.display='none';
+  statusEl.textContent='Scanning for QR…';
+  aiEl.textContent='Camera live — point at any QR code.';
+  document.getElementById('localNotice').classList.remove('show');
+  scanBusy=false;camScanTick();
+}
+function stopScanCamera(){
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+  if(camRafId){cancelAnimationFrame(camRafId);camRafId=null;}
+  document.getElementById('scanVideo').srcObject=null;
+  document.getElementById('camStartBtn').style.display='flex';
+  document.getElementById('scanStatusTxt').textContent='Tap Start Camera';
+  scanBusy=false;
+}
+function camScanTick(){
+  if(!camStream||scanBusy){camRafId=requestAnimationFrame(camScanTick);return;}
+  const v=document.getElementById('scanVideo'),c=document.getElementById('scanCanvas');
+  if(v.readyState!==v.HAVE_ENOUGH_DATA){camRafId=requestAnimationFrame(camScanTick);return;}
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  c.width=v.videoWidth;c.height=v.videoHeight;ctx.drawImage(v,0,0);
+  const img=ctx.getImageData(0,0,c.width,c.height);
+  const code=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
+  if(code){scanBusy=true;if(navigator.vibrate)navigator.vibrate([50,30,50]);stopScanCamera();processQR(code.data);}
+  else camRafId=requestAnimationFrame(camScanTick);
+}
+function handleScanFile(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const img=document.getElementById('scanPreviewImg');img.src=ev.target.result;
+    document.getElementById('scanPreviewWrap').style.display='block';
+    img.onload=()=>{
+      document.getElementById('scanAiText').textContent='🔍 Decoding QR from image…';
+      const c=document.getElementById('scanPreviewCanvas');
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      c.width=img.naturalWidth;c.height=img.naturalHeight;ctx.drawImage(img,0,0);
+      const imgData=ctx.getImageData(0,0,c.width,c.height);
+      const code=jsQR(imgData.data,imgData.width,imgData.height,{inversionAttempts:'attemptBoth'});
+      if(code){document.getElementById('scanAiText').textContent='✅ QR found!';setTimeout(()=>processQR(code.data),400);}
+      else document.getElementById('scanAiText').textContent='❌ No QR found. Try a clearer photo.';
+    };
+  };
+  reader.readAsDataURL(file);
+}
+function runScanDemo(type){document.getElementById('scanAiText').textContent='⏳ Loading demo…';setTimeout(()=>processQR(SCAN_DEMOS[type]),300);}
+function processQR(data){
+  scannedData=data;showScanScreen('scResult');
+  document.getElementById('qrRaw').textContent=data;
+  document.getElementById('dTime').textContent=new Date().toLocaleTimeString();
+  let proto='UNKNOWN';
+  if(data.startsWith('voltpath://'))proto='VoltPath';
+  else if(data.startsWith('upi://'))proto='UPI';
+  else if(data.startsWith('https://'))proto='HTTPS';
+  else if(data.startsWith('http://'))proto='HTTP ⚠️';
+  document.getElementById('dProt').textContent=proto;
+  let pat='Custom';
+  if(data.startsWith('voltpath://pay'))pat='Station QR';
+  else if(data.includes('pa=')&&data.includes('am='))pat='UPI Payment';
+  else if(data.startsWith('https://'))pat='Web URL';
+  else if(data.startsWith('http://'))pat='Insecure URL';
+  document.getElementById('dPat').textContent=pat;
+  document.getElementById('proceedBtn').style.display='none';
+  document.getElementById('blockBtn').style.display='none';
+  document.getElementById('scanAiFull').innerHTML='<span class="spinner"></span> Running CyberShield analysis…';
+  runScanAI(data,proto,pat);
+}
+async function runScanAI(data,proto,pat){
+  const prompt=`You are CyberShield, AI fraud detection in VoltPath — an EV charging app in Tamil Nadu, India.
+
+QR Content: "${data}"
+Protocol: ${proto}
+Pattern: ${pat}
+
+Reply with ONLY raw JSON (no markdown):
+{
+  "verdict": "SAFE" | "WARNING" | "DANGER",
+  "riskScore": <0-100>,
+  "title": "<5 words max>",
+  "desc": "<one line>",
+  "analysis": "<2-3 sentence security analysis>",
+  "canProceed": <true|false>,
+  "amount": <number or 45>,
+  "stationName": "<name or VoltPath Station>"
+}
+voltpath:// = SAFE. upi:// with real VPA = SAFE. .xyz/.free.nf/.tk domains = DANGER. http:// = WARNING/DANGER.`;
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:400,messages:[{role:'user',content:prompt}]})});
+    const json=await res.json();
+    const raw=(json.content?.[0]?.text||'').replace(/```json|```/g,'').trim();
+    applyScanResult(JSON.parse(raw));
+  }catch(err){
+    const safe=data.startsWith('voltpath://')||(data.startsWith('upi://')&&/pa=[^&]+@[^&]+/.test(data));
+    applyScanResult({verdict:safe?'SAFE':'DANGER',riskScore:safe?12:88,title:safe?'Verified Station':'High Risk QR',desc:'AI offline — pattern check used',analysis:safe?'QR matches official VoltPath format. Appears legitimate based on pattern analysis.':'QR contains suspicious patterns. Insecure or unrecognized domain detected. Do not proceed.',canProceed:safe,amount:45,stationName:'VoltPath Station'});
+  }
+}
+function applyScanResult(r){
+  scanIsSafe=r.canProceed;
+  const b=document.getElementById('threatBanner');
+  b.className='threat-banner '+(r.verdict==='SAFE'?'safe':r.verdict==='DANGER'?'danger':'warning');
+  document.getElementById('tIcon').textContent=r.verdict==='SAFE'?'✅':r.verdict==='DANGER'?'🚨':'⚠️';
+  document.getElementById('tTitle').textContent=r.title;
+  document.getElementById('tDesc').textContent=r.desc;
+  document.getElementById('dRisk').textContent=r.riskScore+'/100';
+  document.getElementById('dRisk').style.color=r.riskScore<25?'var(--green)':r.riskScore<60?'var(--yellow)':'var(--red)';
+  const el=document.getElementById('scanAiFull');el.textContent='';
+  const cur=document.createElement('span');cur.className='cur';cur.textContent='▌';el.appendChild(cur);
+  let i=0;const iv=setInterval(()=>{if(i<r.analysis.length){cur.insertAdjacentText('beforebegin',r.analysis[i++]);}else{clearInterval(iv);cur.remove();}},14);
+  const amt=r.amount||(()=>{const m=scannedData.match(/am=([0-9.]+)/);return m?parseFloat(m[1]).toFixed(0):45;})();
+  const stn=r.stationName||(()=>{const m=scannedData.match(/pn=([^&]+)/);return m?decodeURIComponent(m[1]):'VoltPath Station';})();
+  document.getElementById('payAmt').textContent=amt;
+  document.getElementById('payBtnAmt').textContent=amt;
+  document.getElementById('payStn').textContent=stn;
+  if(r.canProceed){document.getElementById('proceedBtn').style.display='flex';document.getElementById('blockBtn').style.display='none';}
+  else{document.getElementById('proceedBtn').style.display='none';document.getElementById('blockBtn').style.display='flex';}
+}
+function goToPayment(){
+  pinArr=[];document.querySelectorAll('.pin-dot').forEach(d=>d.classList.remove('filled'));
+  document.getElementById('payBtn').disabled=true;
+  ['pstep1','pstep2','pstep3'].forEach((s,i)=>{document.getElementById(s).className='pstep'+(i===0?' active':'');});
+  ['pline1','pline2'].forEach(l=>{document.getElementById(l).className='pstep-line';});
+  showScanScreen('scPayment');
+}
+function selPayMethod(btn){document.querySelectorAll('.mth-btn').forEach(b=>b.classList.remove('sel'));btn.classList.add('sel');document.getElementById('pstep1').className='pstep done';document.getElementById('pstep1').textContent='✓';document.getElementById('pline1').className='pstep-line done';document.getElementById('pstep2').className='pstep active';}
+function pp(v){
+  if(v==='C')pinArr=[];else if(v==='D')pinArr.pop();else if(pinArr.length<6)pinArr.push(v);
+  document.querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<pinArr.length));
+  const full=pinArr.length===6;
+  document.getElementById('payBtn').disabled=!full;
+  if(full){document.getElementById('pstep2').className='pstep done';document.getElementById('pstep2').textContent='✓';document.getElementById('pline2').className='pstep-line done';document.getElementById('pstep3').className='pstep active';}
+  else{document.getElementById('pstep2').className='pstep active';document.getElementById('pline2').className='pstep-line';document.getElementById('pstep3').className='pstep';}
+}
+function doPay(){
+  const btn=document.getElementById('payBtn');btn.disabled=true;
+  const overlay=document.getElementById('procOverlay');overlay.classList.add('show');
+  const msgs=[['Connecting to UPI Server…','Establishing secure channel'],['Verifying UPI ID…','Checking '+document.getElementById('upiId').value],['CyberShield Final Check…','Re-verifying transaction safety'],['Sending Payment…','Awaiting bank confirmation']];
+  let idx=0;
+  const iv=setInterval(()=>{
+    if(idx<msgs.length){document.getElementById('procTitle').textContent=msgs[idx][0];document.getElementById('procStepsTxt').textContent=msgs[idx][1];idx++;}
+    else{
+      clearInterval(iv);overlay.classList.remove('show');
+      const tx='VP'+Date.now().toString(36).toUpperCase();
+      document.getElementById('rcptAmt').textContent='₹'+document.getElementById('payAmt').textContent;
+      document.getElementById('rcptStn').textContent=document.getElementById('payStn').textContent;
+      document.getElementById('rcptUpi').textContent=document.getElementById('upiId').value;
+      document.getElementById('rcptTx').textContent=tx;
+      document.getElementById('rcptTime').textContent=new Date().toLocaleTimeString();
+      if(navigator.vibrate)navigator.vibrate([100,50,100,50,200]);
+      // Update dashboard session count live
+      const sc=document.getElementById('dashSessions');if(sc)sc.textContent=parseInt(sc.textContent)+1;
+      const hsc=document.getElementById('homeActiveSessions');if(hsc)hsc.textContent=parseInt(hsc.textContent)+1;
+      showScanScreen('scSuccess');
+    }
+  },700);
+}
+function blockQR(){alert('🚨 QR blocked and reported to VoltPath CyberShield database.');scanRescan();}
+function scanRescan(){
+  scanBusy=false;pinArr=[];scannedData=null;scanIsSafe=false;
+  document.getElementById('scanPreviewWrap').style.display='none';
+  document.getElementById('scanFileInput').value='';
+  document.getElementById('scanAiText').textContent='CyberShield ready. Scan, upload, or tap a demo.';
+  showScanScreen('scScanner');
+}
+
+// ══════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════
+function initDashboard(){
+  // Slots
+  const SLOTS=[{num:1,state:'busy',user:'Arjun K.',time:'22m'},{num:2,state:'free'},{num:3,state:'fault',user:'FRAUD'},{num:4,state:'busy',user:'Priya M.',time:'8m'},{num:5,state:'free'},{num:6,state:'busy',user:'Karthik R.',time:'41m'},{num:7,state:'offline'},{num:8,state:'free'}];
+  const stateLabel={free:'Free',busy:'Charging',fault:'⚠ Fraud',offline:'Offline'};
+  const stateIcon={free:'🔌',busy:'⚡',fault:'🚨',offline:'🔧'};
+  document.getElementById('slotGrid').innerHTML=SLOTS.map(s=>`<div class="dslot ${s.state}" onclick="slotClick(${s.num},\`${s.state}\`,\`${s.user||''}\`)"><div class="dslot-num">${stateIcon[s.state]}</div><div class="dslot-label">Slot ${s.num}<br>${stateLabel[s.state]}</div>${s.user?`<div class="dslot-user">${s.user}</div>`:''}</div>`).join('');
+
+  // Fraud log
+  const FRAUD_EVENTS=[{type:'QR Sticker Spoof',desc:'Fake QR on Slot 3. ₹340 protected.',time:'14 min ago',cls:'critical',badge:'BLOCKED'},{type:'Phishing URL',desc:'QR linked to fraud-pay.tk — blocked.',time:'1h 02m ago',cls:'critical',badge:'BLOCKED'},{type:'Unknown UPI ID',desc:'UPI not in registry. Transaction halted.',time:'2h 31m ago',cls:'warning',badge:'WARNED'},{type:'Duplicate QR',desc:'Same QR scanned 4x in 2 min.',time:'3h 45m ago',cls:'warning',badge:'FLAGGED'},{type:'Safe Payment',desc:'All checks passed. Normal transaction.',time:'4h 12m ago',cls:'blocked',badge:'SAFE'}];
+  document.getElementById('fraudList').innerHTML=FRAUD_EVENTS.map(f=>`<div class="fraud-item ${f.cls}"><div class="fi-icon">${f.cls==='critical'?'🚨':f.cls==='warning'?'⚠️':'✅'}</div><div style="flex:1"><div class="fi-type">${f.type}</div><div class="fi-desc">${f.desc}</div><div class="fi-time">${f.time}</div></div><span class="fi-badge ${f.cls==='blocked'?'blocked':f.cls==='warning'?'warning':'blocked'}">${f.badge}</span></div>`).join('');
+
+  // Charts
+  const chartOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#4a6a84',font:{size:9}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#4a6a84',font:{size:9}}}}};
+  new Chart(document.getElementById('revenueChart'),{type:'bar',data:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],datasets:[{data:[3120,2850,3780,3200,4100,3640,4280],backgroundColor:['rgba(35,196,122,0.3)','rgba(35,196,122,0.3)','rgba(35,196,122,0.3)','rgba(35,196,122,0.3)','rgba(35,196,122,0.3)','rgba(35,196,122,0.3)','rgba(35,196,122,0.8)'],borderRadius:5,borderSkipped:false}]},options:{...chartOpts,plugins:{...chartOpts.plugins,tooltip:{callbacks:{label:c=>'₹'+c.raw.toLocaleString()}}},scales:{...chartOpts.scales,y:{...chartOpts.scales.y,ticks:{...chartOpts.scales.y.ticks,callback:v=>'₹'+v/1000+'k'}}}}});
+  new Chart(document.getElementById('hourChart'),{type:'line',data:{labels:Array.from({length:24},(_,i)=>i+':00'),datasets:[{data:[0,0,0,0,0,1,3,6,5,4,6,7,5,4,3,5,6,4,3,2,1,1,0,0],borderColor:'#2196f3',backgroundColor:'rgba(33,150,243,0.08)',borderWidth:2,pointRadius:2,fill:true,tension:0.4}]},options:{...chartOpts,scales:{...chartOpts.scales,x:{...chartOpts.scales.x,ticks:{...chartOpts.scales.x.ticks,maxTicksLimit:8}}}}});
+
+  // Users
+  const USERS=[{name:'Arjun Kumar',visits:28,spent:3360,color:'rgba(33,150,243,0.15)',init:'AK'},{name:'Priya Meenakshi',visits:21,spent:2520,color:'rgba(236,72,153,0.15)',init:'PM'},{name:'Karthik Rajan',visits:18,spent:2160,color:'rgba(35,196,122,0.15)',init:'KR'},{name:'Deepa Selvam',visits:15,spent:1800,color:'rgba(255,214,10,0.15)',init:'DS'},{name:'Vishnu Anand',visits:12,spent:1440,color:'rgba(124,58,237,0.15)',init:'VA'}];
+  document.getElementById('userList').innerHTML=USERS.map(u=>`<div class="user-row"><div class="user-avatar" style="background:${u.color}">${u.init}</div><div class="user-name">${u.name}<br><span class="user-visits">${u.visits} visits</span></div><div class="user-spent">₹${u.spent.toLocaleString()}</div></div>`).join('');
+
+  // Activity
+  const ACTIVITIES=[{dot:'#23c47a',text:'Arjun Kumar started charging · Slot 1 · Ola S1 Pro',time:'Now'},{dot:'#ef4444',text:'🚨 Fraud blocked on Slot 3 — QR sticker spoof',time:'14m'},{dot:'#23c47a',text:'Priya completed charge · 2.1 kWh · ₹252',time:'22m'},{dot:'#2196f3',text:'New user registered via VoltPath app',time:'35m'},{dot:'#23c47a',text:'Karthik started charging · Slot 6 · TVS iQube',time:'41m'},{dot:'#f59e0b',text:'Slot 7 offline for maintenance',time:'1h'},{dot:'#ef4444',text:'⚠️ Phishing QR blocked · ₹380 saved',time:'1h 2m'},{dot:'#23c47a',text:'Deepa completed charge · 1.8 kWh · ₹216',time:'1h 12m'}];
+  function renderFeed(){document.getElementById('activityFeed').innerHTML=ACTIVITIES.map(a=>`<div class="activity-item"><div class="act-dot" style="background:${a.dot}"></div><div class="act-main">${a.text}</div><div class="act-time">${a.time}</div></div>`).join('');}
+  renderFeed();
+
+  // Clock
+  function updateClock(){const n=new Date();document.getElementById('liveTime').textContent=n.getHours()+':'+(n.getMinutes()<10?'0':'')+n.getMinutes()+':'+(n.getSeconds()<10?'0':'')+n.getSeconds();}
+  setInterval(updateClock,1000);updateClock();
+
+  // Live fraud sim
+  let fraudCount=7;
+  setInterval(()=>{
+    if(Math.random()<0.04){
+      fraudCount++;
+      document.getElementById('fraudCount').textContent=fraudCount+' blocked today';
+      document.getElementById('dashFraud').textContent=fraudCount;
+      document.getElementById('homeFraudBlocked').textContent=fraudCount;
+      ACTIVITIES.unshift({dot:'#ef4444',text:'🚨 New fraud attempt blocked — QR from unknown device',time:'Now'});ACTIVITIES.pop();renderFeed();
+    }
+  },3000);
+}
+function slotClick(n,state,user){
+  if(state==='fault')alert('⚠️ Slot '+n+' Fraud Alert!\n\nFake QR sticker detected. Payment blocked.\nPlease inspect and replace the physical QR code.');
+  else if(state==='busy')alert('Slot '+n+' — Charging\nUser: '+user+'\nSession active.');
+  else if(state==='offline')alert('Slot '+n+' is offline for maintenance.');
+  else alert('Slot '+n+' is free and ready to charge.');
+}
+</script>
+
+<!-- ══════════════════════════════════════
+     SPLASH SCREEN
+══════════════════════════════════════ -->
+<div id="splashScreen">
+  <div class="splash-bolt">⚡</div>
+  <div class="splash-brand">Volt<span>Path</span></div>
+  <div class="splash-sub">AI-Powered EV Charging Platform</div>
+  <div class="splash-loader"><div class="splash-loader-fill"></div></div>
+</div>
+
+<!-- ══════════════════════════════════════
+     AUTH OVERLAY
+══════════════════════════════════════ -->
+<div id="authOverlay" class="hidden">
+  <div class="auth-wrap">
+    <div class="auth-logo">
+      <div class="auth-bolt">⚡</div>
+      <div class="auth-brand">Volt<span>Path</span></div>
+    </div>
+
+    <!-- LOGIN CARD -->
+    <div class="auth-card" id="loginCard">
+      <div class="auth-title">Welcome back 👋</div>
+      <div class="auth-sub">Sign in to your VoltPath account</div>
+      <div class="auth-error" id="loginError"></div>
+      <div class="auth-field">
+        <label>Email</label>
+        <div class="auth-input-wrap"><span class="field-icon">📧</span>
+          <input class="auth-input" type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email"/>
+        </div>
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <div class="auth-input-wrap"><span class="field-icon">🔒</span>
+          <input class="auth-input" type="password" id="loginPass" placeholder="Enter password" autocomplete="current-password"/>
+          <button class="show-pass" onclick="togglePass('loginPass',this)" tabindex="-1">👁️</button>
+        </div>
+      </div>
+      <button class="auth-submit" onclick="doLogin()">Sign In →</button>
+      <div class="auth-divider">or</div>
+      <div class="auth-switch">New to VoltPath? <span class="auth-link" onclick="showSignup()">Create account</span></div>
+      <div style="text-align:center;margin-top:12px;font-size:11px;color:var(--text3);">
+        Demo: <strong style="color:var(--accent)"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b4d0d1d9dbf4c2dbd8c0c4d5c0dc9addda">[email&#160;protected]</a></strong> / <strong style="color:var(--accent)">demo123</strong>
+      </div>
+    </div>
+
+    <!-- SIGNUP CARD -->
+    <div class="auth-card" id="signupCard" style="display:none;">
+      <div class="auth-title">Create Account</div>
+      <div class="auth-sub">Join VoltPath — it's free</div>
+      <div class="auth-step-lbl" id="stepLbl">Step 1 of 3 — Your Role</div>
+      <div class="auth-steps">
+        <div class="auth-step active" id="sp1"></div>
+        <div class="auth-step" id="sp2"></div>
+        <div class="auth-step" id="sp3"></div>
+      </div>
+      <div class="auth-error" id="signupError"></div>
+      <div class="auth-success" id="signupSuccess"></div>
+
+      <!-- Step 1: Role -->
+      <div id="signupStep1">
+        <div class="role-grid">
+          <button class="role-btn sel" id="roleRider" onclick="selectRole('rider')">
+            <span class="role-icon">🛵</span><div class="role-name">Rider</div><div class="role-desc">Charge my e-bike</div>
+          </button>
+          <button class="role-btn" id="roleOwner" onclick="selectRole('owner')">
+            <span class="role-icon">⚡</span><div class="role-name">Station Owner</div><div class="role-desc">Manage my station</div>
+          </button>
+        </div>
+        <button class="auth-submit" onclick="signupNext(1)">Continue →</button>
+      </div>
+
+      <!-- Step 2: Details -->
+      <div id="signupStep2" style="display:none;">
+        <div class="auth-row">
+          <div class="auth-field"><label>First Name</label><input class="auth-input no-icon" type="text" id="suFirstName" placeholder="Arjun"/></div>
+          <div class="auth-field"><label>Last Name</label><input class="auth-input no-icon" type="text" id="suLastName" placeholder="Kumar"/></div>
+        </div>
+        <div class="auth-field"><label>Email</label>
+          <div class="auth-input-wrap"><span class="field-icon">📧</span><input class="auth-input" type="email" id="suEmail" placeholder="you@example.com"/></div>
+        </div>
+        <div class="auth-field"><label>Phone</label>
+          <div class="auth-input-wrap"><span class="field-icon">📱</span><input class="auth-input" type="tel" id="suPhone" placeholder="+91 98765 43210"/></div>
+        </div>
+        <div class="auth-field"><label>City</label>
+          <select class="auth-select" id="suCity">
+            <option value="">Select city</option>
+            <option>Coimbatore</option><option>Chennai</option><option>Bangalore</option>
+            <option>Hyderabad</option><option>Madurai</option><option>Trichy</option><option>Other</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="auth-submit" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);flex:0.4;" onclick="signupBack(2)">← Back</button>
+          <button class="auth-submit" style="flex:1;" onclick="signupNext(2)">Continue →</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Password -->
+      <div id="signupStep3" style="display:none;">
+        <div class="auth-field" id="bikeFieldWrap">
+          <label>Your E-Bike</label>
+          <select class="auth-select" id="suBike">
+            <option value="">Select bike</option>
+            <option>Ola S1 Pro</option><option>Ola S1 Air</option><option>Ather 450X</option>
+            <option>TVS iQube S</option><option>Bajaj Chetak</option><option>Hero Vida V1 Pro</option>
+            <option>Revolt RV400</option><option>Hero Optima</option><option>Other</option>
+          </select>
+        </div>
+        <div class="auth-field" id="stationFieldWrap" style="display:none;">
+          <label>Station Name</label>
+          <input class="auth-input no-icon" type="text" id="suStation" placeholder="My Charging Hub"/>
+        </div>
+        <div class="auth-field"><label>Password</label>
+          <div class="auth-input-wrap"><span class="field-icon">🔒</span>
+            <input class="auth-input" type="password" id="suPass" placeholder="Min. 6 characters" oninput="checkPassStrength(this.value)" autocomplete="new-password"/>
+            <button class="show-pass" onclick="togglePass('suPass',this)" tabindex="-1">👁️</button>
+          </div>
+          <div class="pass-strength" id="passBar"></div>
+          <div class="pass-strength-lbl" id="passLbl"></div>
+        </div>
+        <div class="auth-field"><label>Confirm Password</label>
+          <div class="auth-input-wrap"><span class="field-icon">🔒</span>
+            <input class="auth-input" type="password" id="suPassConfirm" placeholder="Re-enter password" autocomplete="new-password"/>
+          </div>
+        </div>
+        <div class="auth-terms">By signing up you agree to VoltPath's <strong>Terms of Service</strong> &amp; <strong>Privacy Policy</strong></div>
+        <div style="display:flex;gap:10px;">
+          <button class="auth-submit" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);flex:0.4;" onclick="signupBack(3)">← Back</button>
+          <button class="auth-submit" style="flex:1;" onclick="doSignup()">Create Account 🎉</button>
+        </div>
+      </div>
+      <div class="auth-switch" style="margin-top:16px;">Have an account? <span class="auth-link" onclick="showLogin()">Sign in</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: BATTERY PREDICTOR
+══════════════════════════════════════ -->
+<div class="page" id="pagePredictor">
+  <div class="pred-inner">
+    <div class="pred-topbar">
+      <div class="pred-logo">🔋 <span>Battery Predictor</span></div>
+      <div class="pred-ai-pill"><span class="pred-ai-dot" id="predAiDot"></span>AI Ready</div>
+    </div>
+    <div class="pred-card">
+      <div class="pred-card-title">Select Bike &amp; Battery</div>
+      <select id="predBikeSelect" class="pred-select" onchange="predBikeChanged()">
+        <option value="">-- Choose your bike --</option>
+        <option value="ola_s1_pro">Ola S1 Pro · 3.97kWh · 181km</option>
+        <option value="ather_450x">Ather 450X · 3.7kWh · 146km</option>
+        <option value="tvs_iqube">TVS iQube S · 5.1kWh · 145km</option>
+        <option value="bajaj_chetak">Bajaj Chetak · 3.0kWh · 113km</option>
+        <option value="vida_v1_pro">Hero Vida V1 Pro · 3.94kWh · 165km</option>
+        <option value="revolt_rv400">Revolt RV400 · 3.24kWh · 150km</option>
+        <option value="ola_s1_air">Ola S1 Air · 2.5kWh · 101km</option>
+        <option value="hero_optima">Hero Optima · 1.67kWh · 82km</option>
+      </select>
+      <div class="pred-batt-row">
+        <label class="pred-slider-lbl">Battery %</label>
+        <div class="pred-slider-wrap">
+          <input type="range" min="5" max="100" value="65" id="predBattSlider" oninput="predUpdate()" class="pred-slider">
+        </div>
+        <div class="pred-slider-val" id="predBattVal">65%</div>
+      </div>
+    </div>
+    <div class="pred-card">
+      <div class="pred-card-title">Riding Conditions</div>
+      <div class="pred-conditions">
+        <div class="pred-condition">
+          <div class="pred-cond-label">⚡ Speed</div>
+          <div class="pred-slider-wrap" style="flex:1">
+            <input type="range" min="20" max="80" value="40" id="predSpeedSlider" oninput="predUpdate()" class="pred-slider">
+          </div>
+          <div class="pred-slider-val" id="predSpeedVal">40 km/h</div>
+        </div>
+        <div class="pred-condition">
+          <div class="pred-cond-label">👤 Load</div>
+          <div class="pred-slider-wrap" style="flex:1">
+            <input type="range" min="50" max="150" value="75" id="predLoadSlider" oninput="predUpdate()" class="pred-slider">
+          </div>
+          <div class="pred-slider-val" id="predLoadVal">75 kg</div>
+        </div>
+        <div class="pred-condition">
+          <div class="pred-cond-label">⛰️ Terrain</div>
+          <div class="pred-terrain-btns" id="predTerrainBtns">
+            <button class="pred-terrain-btn active" onclick="setTerrain(this,'flat')">🟰 Flat</button>
+            <button class="pred-terrain-btn" onclick="setTerrain(this,'mixed')">〰️ Mixed</button>
+            <button class="pred-terrain-btn" onclick="setTerrain(this,'hilly')">🏔️ Hilly</button>
+          </div>
+        </div>
+        <div class="pred-condition">
+          <div class="pred-cond-label">🌡️ Weather</div>
+          <div class="pred-terrain-btns" id="predWeatherBtns">
+            <button class="pred-terrain-btn active" onclick="setWeather(this,'normal')">☀️ Clear</button>
+            <button class="pred-terrain-btn" onclick="setWeather(this,'hot')">🔥 Hot</button>
+            <button class="pred-terrain-btn" onclick="setWeather(this,'rain')">🌧️ Rain</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pred-card">
+      <div class="pred-card-title">AI Prediction
+        <button class="pred-refresh-btn" onclick="runPredAI()" id="predRefreshBtn">🤖 Ask AI</button>
+      </div>
+      <div class="pred-range-display">
+        <div class="pred-range-circle">
+          <svg viewBox="0 0 120 120" class="pred-arc-svg">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,214,10,0.1)" stroke-width="8"/>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="var(--yellow)" stroke-width="8"
+              stroke-dasharray="326.7" stroke-dashoffset="326.7" stroke-linecap="round"
+              transform="rotate(-90 60 60)" id="predArcFill" style="transition:stroke-dashoffset 1s ease"/>
+          </svg>
+          <div class="pred-range-inner">
+            <div class="pred-range-km" id="predRangeKm">--</div>
+            <div class="pred-range-lbl">km left</div>
+          </div>
+        </div>
+        <div class="pred-range-stats">
+          <div class="pred-rstat"><div class="pred-rstat-val" id="predTimeVal">--</div><div class="pred-rstat-lbl">Ride Time</div></div>
+          <div class="pred-rstat"><div class="pred-rstat-val" id="predEffVal">--</div><div class="pred-rstat-lbl">Efficiency</div></div>
+          <div class="pred-rstat"><div class="pred-rstat-val" id="predWarnVal" style="color:var(--red)">--</div><div class="pred-rstat-lbl">Warn At</div></div>
+          <div class="pred-rstat"><div class="pred-rstat-val" id="predCostVal" style="color:var(--green)">--</div><div class="pred-rstat-lbl">Charge Cost</div></div>
+        </div>
+      </div>
+      <div class="pred-drain-section">
+        <div class="pred-drain-label">Battery Drain Forecast</div>
+        <div class="pred-drain-bar"><div class="pred-drain-fill" id="predDrainFill"></div></div>
+        <div class="pred-drain-labels"><span>0 km</span><span id="predHalfKm">--</span><span id="predFullKm">--</span></div>
+      </div>
+      <div class="pred-timeline" id="predTimeline"></div>
+      <div class="pred-ai-box">
+        <div class="pred-ai-box-lbl">🤖 AI ANALYSIS</div>
+        <div id="predAiMsg" class="pred-ai-msg">Select a bike and adjust sliders, then tap "Ask AI" for smart prediction.</div>
+      </div>
+    </div>
+    <div class="pred-card">
+      <div class="pred-card-title">Reachable Stations</div>
+      <div id="predStations" class="pred-stations"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     PAGE: PROFILE
+══════════════════════════════════════ -->
+<div class="page" id="pageProfile">
+  <div class="profile-inner">
+    <div class="profile-hero">
+      <div class="profile-avatar" id="profAvatar">?</div>
+      <div class="profile-name" id="profName">—</div>
+      <div class="profile-email" id="profEmail">—</div>
+      <div class="profile-role-badge" id="profRoleBadge">—</div>
+    </div>
+    <div class="profile-stats-row">
+      <div class="pstat"><div class="pstat-val" id="profSessions">0</div><div class="pstat-lbl">Sessions</div></div>
+      <div class="pstat"><div class="pstat-val" id="profSpent">₹0</div><div class="pstat-lbl">Spent</div></div>
+      <div class="pstat"><div class="pstat-val" id="profSaved">₹0</div><div class="pstat-lbl">Saved</div></div>
+    </div>
+    <div class="profile-section">
+      <div class="psec-title">Account Details</div>
+      <div class="profile-field"><span class="pf-icon">👤</span><span class="pf-label">Full Name</span><span class="pf-value" id="profFullName">—</span></div>
+      <div class="profile-field"><span class="pf-icon">📧</span><span class="pf-label">Email</span><span class="pf-value" id="profEmailDetail">—</span></div>
+      <div class="profile-field"><span class="pf-icon">📱</span><span class="pf-label">Phone</span><span class="pf-value" id="profPhone">—</span></div>
+      <div class="profile-field"><span class="pf-icon">🏙️</span><span class="pf-label">City</span><span class="pf-value" id="profCity">—</span></div>
+      <div class="profile-field" id="profBikeRow"><span class="pf-icon">🛵</span><span class="pf-label">E-Bike</span><span class="pf-value" id="profBike">—</span></div>
+      <div class="profile-field" id="profStationRow" style="display:none"><span class="pf-icon">⚡</span><span class="pf-label">Station</span><span class="pf-value" id="profStation">—</span></div>
+      <div class="profile-field"><span class="pf-icon">📅</span><span class="pf-label">Joined</span><span class="pf-value" id="profJoined">—</span></div>
+      <div class="profile-field"><span class="pf-icon">🕐</span><span class="pf-label">Last Login</span><span class="pf-value" id="profLastLogin">—</span></div>
+    </div>
+    <div class="profile-section">
+      <div class="psec-title">Recent Sessions</div>
+      <div class="profile-history" id="profHistory">
+        <div style="font-size:12px;color:var(--text3);text-align:center;padding:12px;">No sessions yet. Make a payment to see history.</div>
+      </div>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">🚪 Sign Out</button>
+  </div>
+</div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ══════════════════════════════════════════════════
+// AUTH SYSTEM
+// ══════════════════════════════════════════════════
+function hashPass(p){let h=0;for(let i=0;i<p.length;i++){h=Math.imul(31,h)+p.charCodeAt(i)|0;}return h.toString(36);}
+function checkPass(stored,input){return stored===hashPass(input);}
+function getUsers(){try{return JSON.parse(localStorage.getItem('vp_users')||'{}')}catch{return {};}}
+function saveUsers(u){localStorage.setItem('vp_users',JSON.stringify(u));}
+function saveSession(u){localStorage.setItem('vp_session',JSON.stringify(u));}
+function getSession(){try{return JSON.parse(localStorage.getItem('vp_session'))}catch{return null;}}
+function clearSession(){localStorage.removeItem('vp_session');}
+function getHistory(email){try{return JSON.parse(localStorage.getItem('vp_hist_'+email)||'[]')}catch{return[];}}
+function saveHistory(email,h){localStorage.setItem('vp_hist_'+email,JSON.stringify(h));}
+
+let signupRole = 'rider';
+let signupCurrentStep = 1;
+
+window.addEventListener('DOMContentLoaded', () => {
+  // Seed demo account
+  const users = getUsers();
+  if (!users['demo@voltpath.in']) {
+    users['demo@voltpath.in'] = {
+      email:'demo@voltpath.in', password:hashPass('demo123'),
+      firstName:'Demo', lastName:'User', phone:'+91 98765 43210',
+      city:'Coimbatore', role:'rider', bike:'Ola S1 Pro',
+      joined:'1 Jan 2025', sessions:12, spent:1440, saved:380,
+      lastLogin:'—'
+    };
+    saveUsers(users);
+  }
+  // Check existing session — show login if none
+  const sess = getSession();
+  if (sess && sess.email) {
+    currentUser = sess;
+    setTimeout(bootApp, 1600);
+  } else {
+    setTimeout(() => {
+      document.getElementById('splashScreen').classList.add('hidden');
+      document.getElementById('authOverlay').classList.remove('hidden');
+    }, 1600);
+  }
+});
+
+function bootApp() {
+  document.getElementById('authOverlay').classList.add('hidden');
+  document.getElementById('splashScreen').classList.add('hidden');
+  // Update nav avatar
+  if (currentUser) {
+    const init = (currentUser.firstName?.[0]||'')+(currentUser.lastName?.[0]||'');
+    const ring = document.getElementById('navAvatarRing');
+    if (ring) ring.textContent = init||'?';
+    // Update greeting on home
+    const tag = document.querySelector('.hero-tag');
+    if (tag) tag.textContent = 'Welcome back, ' + (currentUser.firstName||'Rider') + ' 👋';
+  }
+}
+
+function showLogin() {
+  document.getElementById('loginCard').style.display='';
+  document.getElementById('signupCard').style.display='none';
+  document.getElementById('loginError').classList.remove('show');
+}
+function showSignup() {
+  document.getElementById('loginCard').style.display='none';
+  document.getElementById('signupCard').style.display='';
+  resetSignupSteps();
+}
+function selectRole(role) {
+  signupRole = role;
+  document.getElementById('roleRider').classList.toggle('sel', role==='rider');
+  document.getElementById('roleOwner').classList.toggle('sel', role==='owner');
+  document.getElementById('bikeFieldWrap').style.display = role==='rider' ? '' : 'none';
+  document.getElementById('stationFieldWrap').style.display = role==='owner' ? '' : 'none';
+}
+function togglePass(id, btn) {
+  const el = document.getElementById(id);
+  el.type = el.type==='password' ? 'text' : 'password';
+  btn.textContent = el.type==='password' ? '👁️' : '🙈';
+}
+function checkPassStrength(p) {
+  const bar=document.getElementById('passBar'), lbl=document.getElementById('passLbl');
+  if(p.length===0){bar.style.background='var(--border)';bar.style.width='0';lbl.textContent='';return;}
+  let score=0;
+  if(p.length>=6)score++;if(p.length>=10)score++;if(/[A-Z]/.test(p))score++;if(/[0-9]/.test(p))score++;if(/[^A-Za-z0-9]/.test(p))score++;
+  const colors=['#ef4444','#f97316','#eab308','#22c55e','#10b981'];
+  const labels=['Very weak','Weak','Fair','Strong','Very strong'];
+  bar.style.background=colors[score-1]||'var(--border)';
+  bar.style.width=(score*20)+'%';
+  lbl.textContent=labels[score-1]||'';
+  lbl.style.color=colors[score-1]||'var(--text3)';
+}
+function setSignupStep(n) {
+  ['signupStep1','signupStep2','signupStep3'].forEach((id,i)=>{
+    document.getElementById(id).style.display = i+1===n ? '' : 'none';
+  });
+  ['sp1','sp2','sp3'].forEach((id,i)=>{
+    const el=document.getElementById(id);
+    el.className = 'auth-step'+(i+1<n?' done':i+1===n?' active':'');
+  });
+  const labels=['Step 1 of 3 — Your Role','Step 2 of 3 — Your Details','Step 3 of 3 — Set Password'];
+  document.getElementById('stepLbl').textContent = labels[n-1];
+  signupCurrentStep = n;
+}
+function resetSignupSteps() {
+  setSignupStep(1);
+  document.getElementById('signupError').classList.remove('show');
+  document.getElementById('signupSuccess').classList.remove('show');
+}
+function signupNext(from) {
+  const err = document.getElementById('signupError');
+  err.classList.remove('show');
+  if (from===2) {
+    const fn=document.getElementById('suFirstName').value.trim();
+    const em=document.getElementById('suEmail').value.trim();
+    const ph=document.getElementById('suPhone').value.trim();
+    const ct=document.getElementById('suCity').value;
+    if(!fn||!em||!ph||!ct){err.textContent='Please fill all fields.';err.classList.add('show');return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){err.textContent='Enter a valid email address.';err.classList.add('show');return;}
+    const users=getUsers();
+    if(users[em.toLowerCase()]){err.textContent='An account with this email already exists.';err.classList.add('show');return;}
+  }
+  setSignupStep(from+1);
+}
+function signupBack(from){setSignupStep(from-1);}
+
+function doLogin() {
+  const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+  const pass=document.getElementById('loginPass').value;
+  const err=document.getElementById('loginError');
+  err.classList.remove('show');
+  if(!email||!pass){err.textContent='Please enter email and password.';err.classList.add('show');return;}
+  const users=getUsers();
+  const user=users[email];
+  if(!user||!checkPass(user.password,pass)){err.textContent='Incorrect email or password.';err.classList.add('show');return;}
+  user.lastLogin=new Date().toLocaleString('en-IN');
+  users[email]=user; saveUsers(users);
+  currentUser=user; saveSession(user);
+  bootApp();
+}
+
+function doSignup() {
+  const err=document.getElementById('signupError');
+  err.classList.remove('show');
+  const pass=document.getElementById('suPass').value;
+  const confirm=document.getElementById('suPassConfirm').value;
+  if(pass.length<6){err.textContent='Password must be at least 6 characters.';err.classList.add('show');return;}
+  if(pass!==confirm){err.textContent='Passwords do not match.';err.classList.add('show');return;}
+  const email=document.getElementById('suEmail').value.trim().toLowerCase();
+  const users=getUsers();
+  const joined=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  const newUser={
+    email, password:hashPass(pass),
+    firstName:document.getElementById('suFirstName').value.trim(),
+    lastName:document.getElementById('suLastName').value.trim(),
+    phone:document.getElementById('suPhone').value.trim(),
+    city:document.getElementById('suCity').value,
+    role:signupRole,
+    bike:signupRole==='rider'?document.getElementById('suBike').value:'',
+    station:signupRole==='owner'?document.getElementById('suStation').value:'',
+    joined, sessions:0, spent:0, saved:0,
+    lastLogin:new Date().toLocaleString('en-IN')
+  };
+  users[email]=newUser; saveUsers(users);
+  const suc=document.getElementById('signupSuccess');
+  suc.textContent='🎉 Account created! Signing you in…';
+  suc.classList.add('show');
+  currentUser=newUser; saveSession(newUser);
+  setTimeout(bootApp,1200);
+}
+
+function doLogout() {
+  if(!confirm('Sign out of VoltPath?'))return;
+  clearSession(); currentUser=null;
+  document.getElementById('authOverlay').classList.remove('hidden');
+  showLogin();
+  switchPage('home');
+}
+
+// ══════════════════════════════════════════════════
+// BATTERY PREDICTOR
+// ══════════════════════════════════════════════════
+const PRED_BIKES={
+  ola_s1_pro:{name:'Ola S1 Pro',battery:3.97,range:181},
+  ather_450x:{name:'Ather 450X',battery:3.7,range:146},
+  tvs_iqube:{name:'TVS iQube S',battery:5.1,range:145},
+  bajaj_chetak:{name:'Bajaj Chetak',battery:3.0,range:113},
+  vida_v1_pro:{name:'Hero Vida V1',battery:3.94,range:165},
+  revolt_rv400:{name:'Revolt RV400',battery:3.24,range:150},
+  ola_s1_air:{name:'Ola S1 Air',battery:2.5,range:101},
+  hero_optima:{name:'Hero Optima',battery:1.67,range:82},
+};
+const PRED_STNS=[
+  {name:'GreenCharge Hub',dist:1.2,status:'avail'},
+  {name:'SpeedFill Peelamedu',dist:2.4,status:'fast'},
+  {name:'City Charge Ganapathy',dist:3.1,status:'busy'},
+  {name:'PowerHub Ondipudur',dist:1.8,status:'avail'},
+];
+let predTerrain='flat', predWeather='normal';
+
+function setTerrain(btn,val){
+  predTerrain=val;
+  document.querySelectorAll('#predTerrainBtns .pred-terrain-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); predUpdate();
+}
+function setWeather(btn,val){
+  predWeather=val;
+  document.querySelectorAll('#predWeatherBtns .pred-terrain-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); predUpdate();
+}
+function predBikeChanged(){predUpdate();}
+
+function predUpdate(){
+  const bikeId=document.getElementById('predBikeSelect').value;
+  const batt=parseInt(document.getElementById('predBattSlider').value);
+  const speed=parseInt(document.getElementById('predSpeedSlider').value);
+  const load=parseInt(document.getElementById('predLoadSlider').value);
+  document.getElementById('predBattVal').textContent=batt+'%';
+  document.getElementById('predSpeedVal').textContent=speed+' km/h';
+  document.getElementById('predLoadVal').textContent=load+' kg';
+  if(!bikeId)return;
+  const bike=PRED_BIKES[bikeId];
+  let range=(batt/100)*bike.range;
+  const sf=speed<=40?1.0:1.0-((speed-40)/40)*0.30;
+  const lf=1.0-((load-60)/100)*0.18;
+  const tf=predTerrain==='flat'?1.0:predTerrain==='mixed'?0.87:0.70;
+  const wf=predWeather==='normal'?1.0:predWeather==='hot'?0.93:0.88;
+  range=Math.max(3,Math.round(range*sf*lf*tf*wf));
+  document.getElementById('predRangeKm').textContent=range;
+  const pct=Math.min(range/bike.range,1);
+  document.getElementById('predArcFill').style.strokeDashoffset=326.7*(1-pct);
+  document.getElementById('predArcFill').style.stroke=range>60?'var(--green)':range>25?'var(--yellow)':'var(--red)';
+  const rt=Math.round(range/speed*60);
+  document.getElementById('predTimeVal').textContent=rt>60?Math.floor(rt/60)+'h '+(rt%60)+'m':rt+' min';
+  document.getElementById('predEffVal').textContent=Math.round((range/bike.range)*100)+'%';
+  document.getElementById('predWarnVal').textContent=Math.max(3,Math.round(range*0.2))+' km';
+  document.getElementById('predCostVal').textContent='₹'+Math.round(((100-batt)/100)*bike.battery*8);
+  document.getElementById('predDrainFill').style.width=Math.min(pct*100,100)+'%';
+  document.getElementById('predHalfKm').textContent=Math.round(range/2)+' km';
+  document.getElementById('predFullKm').textContent=range+' km';
+  const s1=Math.round(range*0.4),s2=Math.round(range*0.35),s3=Math.max(0,range-s1-s2);
+  const cols=[['#23c47a','rgba(35,196,122,0.15)'],['#ffd60a','rgba(255,214,10,0.15)'],['#ef4444','rgba(239,68,68,0.15)']];
+  const segs=[s1,s2,s3],labs=['Optimal','Caution','Critical'];
+  document.getElementById('predTimeline').innerHTML=segs.map((s,i)=>`<div class="pred-tl-seg" style="background:${cols[i][1]};border-right:1px solid rgba(255,255,255,0.04)"><div class="tl-pct" style="color:${cols[i][0]}">${s}km</div><div class="tl-lbl">${labs[i]}</div></div>`).join('');
+  document.getElementById('predStations').innerHTML=PRED_STNS.map(s=>{
+    const ok=s.dist<=range;
+    const col=ok?'#23c47a':'#ef4444';
+    const lbl=s.status==='avail'?'Available':s.status==='fast'?'Fast Charge':'Busy';
+    return `<div class="pred-stn"><div class="pred-stn-dot" style="background:${col}"></div><div class="pred-stn-name">${s.name}<br><span style="font-size:10px;color:var(--text3)">${s.dist}km away</span></div><span class="pred-stn-status" style="background:${ok?'rgba(35,196,122,0.1)':'rgba(239,68,68,0.1)'};color:${col}">${ok?lbl:'Out of range'}</span></div>`;
+  }).join('');
+}
+
+function runPredAI(){
+  const bikeId=document.getElementById('predBikeSelect').value;
+  if(!bikeId){document.getElementById('predAiMsg').textContent='Please select a bike first.';return;}
+  const bike=PRED_BIKES[bikeId];
+  const batt=parseInt(document.getElementById('predBattSlider').value);
+  const speed=parseInt(document.getElementById('predSpeedSlider').value);
+  const range=parseInt(document.getElementById('predRangeKm').textContent)||0;
+  const dot=document.getElementById('predAiDot');
+  dot.classList.add('thinking');
+  document.getElementById('predAiMsg').textContent='Analysing riding conditions…';
+  document.getElementById('predRefreshBtn').disabled=true;
+  setTimeout(()=>{
+    const tips=[];
+    if(speed>55)tips.push(`Reduce speed below 50 km/h to gain ~${Math.round(range*0.15)}km extra range.`);
+    if(batt<30)tips.push('Battery critical — charge immediately. GreenCharge Hub is 1.2km away.');
+    if(predTerrain==='hilly')tips.push('Hilly terrain cuts range ~30%. Use regenerative braking on descents.');
+    if(predWeather==='hot')tips.push('High temperature reduces efficiency by ~7%. Keep rides shorter.');
+    if(predTerrain==='flat'&&speed<=45&&batt>60)tips.push('Optimal conditions! All 4 nearby stations are within reach.');
+    tips.push(`${bike.name} estimated range: ${range}km. Charging to 80% extends battery life.`);
+    document.getElementById('predAiMsg').textContent=tips.join(' • ');
+    dot.classList.remove('thinking');
+    document.getElementById('predRefreshBtn').disabled=false;
+  },1200);
+}
+
+// ══════════════════════════════════════════════════
+// PROFILE
+// ══════════════════════════════════════════════════
+function loadProfile(){
+  if(!currentUser)return;
+  const u=currentUser;
+  const init=(u.firstName?.[0]||'')+(u.lastName?.[0]||'');
+  document.getElementById('profAvatar').textContent=init||'?';
+  document.getElementById('profName').textContent=(u.firstName||'')+' '+(u.lastName||'');
+  document.getElementById('profEmail').textContent=u.email;
+  document.getElementById('profRoleBadge').textContent=u.role==='rider'?'🛵 Rider':'⚡ Station Owner';
+  document.getElementById('profRoleBadge').className='profile-role-badge '+(u.role==='rider'?'badge-rider':'badge-owner');
+  document.getElementById('profSessions').textContent=u.sessions||0;
+  document.getElementById('profSpent').textContent='₹'+(u.spent||0).toLocaleString();
+  document.getElementById('profSaved').textContent='₹'+(u.saved||0).toLocaleString();
+  document.getElementById('profFullName').textContent=(u.firstName||'')+' '+(u.lastName||'');
+  document.getElementById('profEmailDetail').textContent=u.email;
+  document.getElementById('profPhone').textContent=u.phone||'—';
+  document.getElementById('profCity').textContent=u.city||'—';
+  document.getElementById('profJoined').textContent=u.joined||'—';
+  document.getElementById('profLastLogin').textContent=u.lastLogin||'—';
+  if(u.role==='rider'){
+    document.getElementById('profBikeRow').style.display='flex';
+    document.getElementById('profStationRow').style.display='none';
+    document.getElementById('profBike').textContent=u.bike||'—';
+  } else {
+    document.getElementById('profBikeRow').style.display='none';
+    document.getElementById('profStationRow').style.display='flex';
+    document.getElementById('profStation').textContent=u.station||'—';
+  }
+  const ring=document.getElementById('navAvatarRing');
+  if(ring)ring.textContent=init||'?';
+  const hist=getHistory(u.email);
+  const histEl=document.getElementById('profHistory');
+  if(hist.length===0){
+    histEl.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:12px;">No sessions yet. Make a payment to see history.</div>';
+  } else {
+    histEl.innerHTML=hist.slice().reverse().slice(0,8).map(h=>`<div class="ph-item"><div class="ph-icon">⚡</div><div class="ph-main"><div class="ph-name">${h.station}</div><div class="ph-time">${h.time} · ${h.upi}</div></div><div class="ph-amt">₹${h.amount}</div></div>`).join('');
+  }
+}
+
+// ══════════════════════════════════════════════════
+// HOOK doPay TO RECORD HISTORY
+// ══════════════════════════════════════════════════
+const _origDoPay = window.doPay;
+window.doPay = function() {
+  const btn=document.getElementById('payBtn');btn.disabled=true;
+  const overlay=document.getElementById('procOverlay');overlay.classList.add('show');
+  const msgs=[['Connecting to UPI Server…','Establishing secure channel'],['Verifying UPI ID…','Checking '+document.getElementById('upiId').value],['CyberShield Final Check…','Re-verifying transaction safety'],['Sending Payment…','Awaiting bank confirmation']];
+  let idx=0;
+  const iv=setInterval(()=>{
+    if(idx<msgs.length){document.getElementById('procTitle').textContent=msgs[idx][0];document.getElementById('procStepsTxt').textContent=msgs[idx][1];idx++;}
+    else{
+      clearInterval(iv);overlay.classList.remove('show');
+      const tx='VP'+Date.now().toString(36).toUpperCase();
+      const amt=document.getElementById('payAmt').textContent;
+      const stn=document.getElementById('payStn').textContent;
+      const upi=document.getElementById('upiId').value;
+      document.getElementById('rcptAmt').textContent='₹'+amt;
+      document.getElementById('rcptStn').textContent=stn;
+      document.getElementById('rcptUpi').textContent=upi;
+      document.getElementById('rcptTx').textContent=tx;
+      document.getElementById('rcptTime').textContent=new Date().toLocaleTimeString();
+      if(navigator.vibrate)navigator.vibrate([100,50,100,50,200]);
+      const sc=document.getElementById('dashSessions');if(sc)sc.textContent=parseInt(sc.textContent)+1;
+      const hsc=document.getElementById('homeActiveSessions');if(hsc)hsc.textContent=parseInt(hsc.textContent)+1;
+      if(currentUser){
+        const hist=getHistory(currentUser.email);
+        hist.push({station:stn,amount:amt,upi,time:new Date().toLocaleString('en-IN'),tx});
+        saveHistory(currentUser.email,hist);
+        const users=getUsers();
+        const u=users[currentUser.email];
+        if(u){u.sessions=(u.sessions||0)+1;u.spent=(u.spent||0)+parseInt(amt);users[currentUser.email]=u;saveUsers(users);currentUser=u;saveSession(u);}
+      }
+      showScanScreen('scSuccess');
+    }
+  },700);
+};
+</script>
+</body>
+</html>
